@@ -60,7 +60,7 @@ All choices in this section belong to this study. No published weights are used.
 | `geotransolver` | Same dimensions, native geometry and global context | 6,049,565 |
 | `figconvunet` | Three levels, three orthogonal 2 × 32 × 32 grids, four nearest neighbors | 6,909,173 |
 
-GeoTransolver passes time in global context because the installed dedicated time argument is unimplemented. Optional Warp local queries and Transformer Engine are disabled. FIGConvUNet uses the native PyTorch KNN path. The local scatter shim lacks `segment_csr`, so the adapter supplies a 1-D CSR reduction through `torch.segment_reduce` during import and restores the shim. No package edits are required.
+MeshGraphNet uses the native concatenating edge MLP. PhysicsNeMo's alternative summed projection calls a compiled helper that fails without the Windows C++ compiler. GeoTransolver passes time in global context because the installed dedicated time argument is unimplemented. Optional Warp local queries and Transformer Engine are disabled. FIGConvUNet uses the native PyTorch KNN path. The local scatter shim lacks `segment_csr`, so the adapter supplies a 1-D CSR reduction through `torch.segment_reduce` during import and restores the shim. No package edits are required.
 
 ## Running the study
 
@@ -80,7 +80,7 @@ $py = '.venv\Scripts\python.exe'
 & $py -B -m train.evaluate experiments/runs/crashtral_s_specialist_E01 --split test
 ```
 
-`defaults.yaml` sets a 10-minute training budget. Select any model key above. Transfer also accepts `single_E06`, `single_E07` and `multi_E10`. The single-part source covers E01–E05, and the multi-part source covers E06–E09. Keep the default pretraining run name for automatic lookup. A requested subset larger than the indexed training split raises an error. Use a fixed index snapshot for comparisons while the batch is growing.
+`defaults.yaml` sets a 10-minute training budget. Select any model key above. Transfer also accepts `single_E06`, `single_E07` and `multi_E10`. The single-part source covers E01–E05, and the multi-part source covers E06–E09. Keep default run names for automatic checkpoint and paired subset lookup. A requested subset larger than the indexed training split raises an error. Whichever target run starts second reuses the first run's training and validation IDs, even if the FE batch has appended rows. For comparisons across sizes or model families, use the same fixed index snapshot via `--index`.
 
 `experiments/runs/<name>/` contains the resolved settings and run IDs, JSON-lines metrics, a checkpoint with fitted statistics and validation results when available. A missing validation split yields a null loss. Evaluation accepts val, test or ood and reports componentwise displacement RMSE in mm, VM RMSE in GPa and dimensionless EPS RMSE. Overall and part errors pool squared components before taking the square root. Time records retain run IDs and the actual animation clock in ms. Training loss in the summary averages optimizer iterations, while validation loss averages scored frames.
 

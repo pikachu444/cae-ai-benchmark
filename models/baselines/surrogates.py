@@ -96,7 +96,9 @@ class _Baseline(nn.Module):
                 hidden_dim_node_encoder=192,
                 hidden_dim_edge_encoder=192,
                 hidden_dim_node_decoder=192,
-                do_concat_trick=True,
+                # The alternative sum_edge_node_feat is @torch.compile in 2.3.
+                # Use the native eager edge MLP on machines without cl/Triton.
+                do_concat_trick=False,
                 num_processor_checkpoint_segments=8 if checkpointing else 0,
             )
         elif name == "transolver":
