@@ -1,0 +1,4 @@
+opencourant_root: tools/OpenCourant
+opencourant_version: '20261011'
+lsdyna: ls-dyna
+abaqus: abaqus
