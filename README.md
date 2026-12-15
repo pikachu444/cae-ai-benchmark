@@ -27,7 +27,7 @@ Training regimes: specialist (one model per example), generalist (all examples) 
 **한국어 요약** — 얇은 쉘 구조물 충돌 예제 10종(단일 파트 5, 접촉·점용접이 있는 다중 파트 5)을 파라미터로 생성해
 OpenCourant로 해석하고, 품질검사를 통과한 결과를 Zarr 데이터셋으로 만든 뒤 Crashtral 논문 기반 독립 재구현
 모델(Crashtral-lite)과 NVIDIA PhysicsNeMo 모델들을 같은 조건에서 학습·비교합니다. Mistral AI와 무관하며 공식
-코드·가중치는 포함하지 않습니다. 알고리즘을 그림으로 설명한 한국어 자료: [docs/crashtral_explainer_ko.html](docs/crashtral_explainer_ko.html)
+코드·가중치는 포함하지 않습니다.
 
 Study protocol: [specs/](specs/) · Architecture: [docs/architecture.md](docs/architecture.md)
 
