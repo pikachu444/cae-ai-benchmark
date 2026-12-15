@@ -6,3 +6,4 @@ sims/**/*.rst
 sims/**/*.out
 __pycache__/
 
+logs/

@@ -1,0 +1,92 @@
+"""Exercise the launch boundary and sampled-output checks without running a solver."""
+
+import csv
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from sims import pilot
+from sims.history import check_mapping, export_history
+
+
+class TestPilot(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent)
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.deck = self.root / "sample.k"
+        self.meta = {"params": {"velocity": 10, "mass": 2, "end_time": 0.15},
+                     "animation_ms": 0.5, "history_ms": 0.05}
+
+    def test_unstarted_cases_remain_retryable(self):
+        with patch.object(pilot, "SIMS", self.root), patch.object(pilot, "launch") as launch, \
+                patch.object(pilot.psutil, "virtual_memory") as ram:
+            ram.return_value.available = 3 * 1024**3
+            item = pilot.case(pilot.EXAMPLES["E01"], "mid")
+            result = pilot.run(item)
+            launch.assert_not_called()
+            self.assertEqual(result["termination"], "not_run")
+            self.assertNotIn("passed", result)
+            ram.return_value.available += 1
+            launch.return_value = {"blocked": "RAM check blocked launch"}
+            self.assertEqual(pilot.run(item)["termination"], "not_run")
+            launch.assert_called_once_with(item[0])
+            self.assertFalse(pilot.case(pilot.EXAMPLES["E01"], "mid")[2])
+            self.assertFalse(list(self.root.rglob("failed.csv")))
+
+    def test_aborted_attempt_is_logged_and_preserved(self):
+        with patch.object(pilot, "SIMS", self.root), patch.object(pilot, "launch") as launch, \
+                patch.object(pilot.psutil, "virtual_memory") as ram:
+            ram.return_value.available = 4 * 1024**3
+            launch.return_value = {"error": "Starter failed"}
+            module = pilot.EXAMPLES["E01"]
+            result = pilot.run(pilot.case(module, "low"))
+            self.assertFalse(result["passed"])
+            log = next(self.root.rglob("failed.csv"))
+            self.assertIn("Starter failed", log.read_text())
+            self.assertTrue(pilot.case(module, "low")[2])
+            deck, _, existing = pilot.case(module, "low", rerun=True)
+            self.assertFalse(existing)
+            self.assertFalse((deck.parent / "timing.json").exists())
+            self.assertEqual(len(list(self.root.rglob("timing.json"))), 1)
+
+    def test_impulse_sign_and_node_fallback(self):
+        history = self.root / "sampleT01.csv"
+        raw = (
+            "time,impactor    MASS ,impactor   ZMOM ,node 1 VZ,INTERNAL ENERGY,"
+            "KINETIC ENERGY,ROTATION ENERGY,HOURGLASS ENERGY,CONTACT ENERGY,\n"
+            "0,2,-20,-10,0,100,0,0,0\n"
+            "0.0502,2,-16,-8,36,64,0,0,0\n"
+            "0.1001,2,2,1,99,1,0,0,0\n"
+        )
+        for name, text in (("part momentum", raw), ("node 1 VZ", raw.replace("MASS", "unknown"))):
+            history.write_text(text)
+            stats = export_history(self.deck, self.meta)
+            self.assertEqual(stats["velocity_source"], name)
+            self.assertAlmostEqual(stats["final_vz_m_s"], 1)
+            with (self.root / "history.csv").open(newline="") as source:
+                rows = list(csv.DictReader(source))
+            impulse = sum(float(b["impactor_force_z_kN"]) *
+                          (float(b["time_ms"]) - float(a["time_ms"]))
+                          for a, b in zip(rows, rows[1:]))
+            self.assertAlmostEqual(impulse, 22)
+        history.write_text(raw.replace("0.0502", "0.045"))
+        with self.assertRaisesRegex(ValueError, "spacing"):
+            export_history(self.deck, self.meta)
+
+    def test_verify_resolved_cards_and_frame_clock(self):
+        (self.root / "sample_0000.out").write_text(
+            "/ANIM/DT\n/ANIM/ELEM\n/TFILE\n/TH/NODE\n/RBODY\n/INTER/TYPE25\n/MAT/LAW36\n"
+            " NUMBER OF INTEGRATION POINTS. . . = 5\n SHELL FORMULATION FLAG. . .= 24\n")
+        engine = self.root / "sample_0001.rad"
+        engine.write_text("/ANIM/DT\n0 0.5\n/ANIM/ELEM/EPSP\n/TFILE/4\n0.05\n")
+        vtk = self.root / "sampleA001.vtk"
+        vtk.write_text("\n"*5 + "TIME 1 1 double\n0\n")
+        check_mapping(self.deck, self.meta)
+        vtk.write_text("\n"*5 + "TIME 1 1 double\n0.5\n")
+        with self.assertRaisesRegex(ValueError, "animation time"):
+            check_mapping(self.deck, self.meta)
+        engine.write_text(engine.read_text().replace("0.05", "0.1"))
+        with self.assertRaisesRegex(ValueError, "TFILE"):
+            check_mapping(self.deck, self.meta)
