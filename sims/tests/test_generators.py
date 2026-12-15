@@ -63,6 +63,22 @@ class TestGenerators(unittest.TestCase):
                     with self.subTest(example=name, fraction=fraction):
                         self.check_deck(name, module.generate(p, Path(folder)))
 
+    def test_inclined_wall_horizon_scales_with_gauge_and_bounds_the_ood_tail(self):
+        from sims.generators import E02_round_tube_oblique as tube
+
+        horizons = []
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            for thickness in (1.12, 1.4244281, 2.08):
+                deck = tube.generate(dict(angle=8.3, thickness=thickness, ood=True), folder)
+                end = fields(read_cards(deck)["*CONTROL_TERMINATION"][0][0])[0]
+                params = json.loads(deck.with_suffix(".json").read_text())["params"]
+                self.assertEqual(end, params["end_time"])
+                horizons.append(end)
+        self.assertGreater(horizons[0], horizons[1])
+        self.assertGreater(horizons[1], horizons[2])
+        self.assertGreaterEqual(horizons[2], 65.05)
+        self.assertLessEqual(horizons[0], 81.05)
+
     def check_deck(self, name, deck):
         meta = json.loads(deck.with_suffix(".json").read_text(encoding="utf-8"))
         p = meta["params"]
@@ -148,8 +164,15 @@ class TestGenerators(unittest.TestCase):
             width = 60 if name.startswith("E02") else 50
             np.testing.assert_allclose(np.ptp(body[edge], axis=0)[:2], width, atol=0.15)
             if name.startswith("E02"):
+                from sims.generators.E02_round_tube_oblique import rim_travel_mm
+
                 slope = np.ptp(tool[:, 2]) / np.ptp(tool[:, 0])
                 self.assertAlmostEqual(np.degrees(np.arctan(slope)), p["angle"], places=5)
+                # Reconstruct the lowest rim clearance from the written plane,
+                # applying the shell offsets along its normal.
+                normal = np.array([-slope, 0, 1]) / np.hypot(slope, 1)
+                gap = (tool @ normal).min() - (body[edge] @ normal).max() - (1+p["thickness"])/2
+                self.assertAlmostEqual(gap / normal[2], rim_travel_mm(p["angle"]), places=6)
                 if p["angle"]:
                     self.assertGreater(tool[:, 0].max(), 230)
             if name.startswith("E05"):

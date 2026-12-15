@@ -1,5 +1,68 @@
 # E01–E05 pilot record
 
+## 2026-12-16 · Chunk 3c wall termination and native histories
+
+The [E02 decks](generators/E02_round_tube_oblique.py) still use the
+smooth, vertically guided 85 kg wall at 8 m/s. The translated
+[`*CONTROL_TERMINATION`](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/control_termination_lsdyna_r.htm)
+maps to `/RUN` and `/STOP`. Its `ENDENG` field concerns energy imbalance,
+so it cannot stop on the wall's remaining kinetic energy. The Engine
+runs to a row-specific maximum and the stored samples end at the first
+measured wall KE below 27.2 J. The native histories keep the full run.
+
+For sizing, 2,720 J over 171 mm of inclined pilot travel implies about
+16 kN at 1.6 mm gauge. The axial pilot gave about 44 kN at 1.2 mm.
+The estimate scales mean force linearly with gauge and limits the
+estimated stroke to the fixed rim. Twice that stroke divided by initial
+speed gives the constant-deceleration time. The generator adds 60% for
+the slow tail after bending, rounds up to whole ms and includes one more
+0.05 ms history interval. It preserves the previous minimum horizons.
+The 83 plan rows span 65.05–81.05 ms. The estimate sets a time budget
+only. [QC](BATCH.md#e02-wall-stop-and-fixed-base) checks actual speed
+and peak downward travel separately. The three retry decks differ from
+the originals only in the end-time field.
+
+### Three E02 reruns
+
+| Run | Deck end, ms | First KE < 1%, ms | Peak stroke, mm | Remaining stroke, mm | Full error | Outcome |
+|---|---:|---:|---:|---:|---:|---|
+| E02_0002 | 81.05 | 40.150 | 201.245 | −0.986 | 9.60% | Fixed base reached |
+| E02_0005 | 77.05 | 59.150 | 188.629 | +11.624 | 0.60% | Verified |
+| E02_0013 | 81.05 | 36.400 | 201.780 | −1.510 | 21.20% | Fixed base reached |
+
+All three Engines terminated normally. E02_0002 and E02_0013 reached
+the rim at 39.700 and 35.850 ms while descending at 2.817 and 3.960 m/s.
+Their low KE samples occurred after base contact. Both are
+[physically ill-posed](E02_round_tube_oblique/failed.csv) and have no
+verified store. On E02_0005 the wall slowed from −0.80081 to −0.79802 m/s
+across the threshold. Its last retained history sample has 0.9951% of
+initial wall KE at 183.479 mm travel. The full history shows reversal
+at 71.334 ms. The store contains 119 frames and 1,184 history samples.
+
+### Native history repair
+
+The original `th_to_csv` output put unescaped quotes in the padding
+after node and interface variable names. The offending byte sequences
+were `/"H` in E04_0005 and `Q"M` in E06_0002. The [reader](qc.py)
+strips the short suffix on recognized native channels before strict
+CSV tokenization. It still rejects ambiguous labels, inconsistent column
+counts, malformed numeric rows and non-finite values. The [regressions](tests/test_qc.py)
+use the original header and three samples from each file.
+
+The recovered original histories contained 121 and 321 samples, with
+full energy errors of 1.019% and 1.445%. The parser returned the same
+values as before on 200 previously readable histories. Neither failed
+directory retained animations, so both needed fresh solves on identical
+keyword decks. The original E02, E04 and E06 evidence is preserved under
+`sims/_superseded/<code>_20261216/`.
+
+Both reruns [verified successfully](batch_progress.csv). E04_0005
+retained 13 frames and 121 history samples at 1.019% full error.
+E06_0002 retained 34 frames and 321 samples at 1.419%. The three new
+stores, including E02_0005, had zero maximum difference on the sampled
+VTK fields. The Step 2 reader loaded every frame and all six stored
+history channels matched their source samples at float32 precision.
+
 ## 2026-12-15 · Chunk 3b stop-window check
 
 All 15 current E01–E05 pilots still pass on the full run. The three E04

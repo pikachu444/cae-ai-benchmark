@@ -31,10 +31,10 @@ import zarr
 
 if __package__:
     from .history import animation_time
-    from .qc import WINDOW_FIELDS, evaluate
+    from .qc import WALL_FIELDS, WINDOW_FIELDS, evaluate
 else:
     from history import animation_time
-    from qc import WINDOW_FIELDS, evaluate
+    from qc import WALL_FIELDS, WINDOW_FIELDS, evaluate
 
 
 HISTORY = {
@@ -84,8 +84,10 @@ def _samples(run_dir, meta, paths, qc):
     rows = np.genfromtxt(run_dir / "history.csv", delimiter=",", names=True,
                          dtype=np.float64, ndmin=1, encoding="utf-8")
     _check_clock(rows["time_ms"], meta["history_ms"], end, animation=False)
+    cutoff = qc.get("t_ke_1pct")
     if qc.get("truncated_at_stop"):
-        cutoff = qc["qc_window_end"]
+        cutoff = min(qc["qc_window_end"], cutoff if cutoff is not None else end)
+    if cutoff is not None:
         count = np.searchsorted(times, cutoff, side="right")
         paths, times = paths[:count], times[:count]
         rows = rows[rows["time_ms"] <= cutoff]
@@ -238,6 +240,8 @@ def convert(run_dir, zarr_path, *, split="", tags="", qc=None):
         tags = " ".join(tags)
     if qc.get("truncated_at_stop") and "truncated_at_stop" not in tags.split():
         tags = (tags + " truncated_at_stop").strip()
+    if qc.get("t_ke_1pct") is not None and "wall_ke_stop" not in tags.split():
+        tags = (tags + " wall_ke_stop").strip()
     if meta["example"] == "E10_simple_front_end":
         exit_ms = bumper_exit_ms(times, arrays["mesh/coords"], arrays["mesh/node_part"],
                                   fields["displacement"])
@@ -271,10 +275,12 @@ def verify(run_dir, zarr_path):
     qc = root.attrs["qc"]
     native = _native_qc(run_dir, meta)
     if native and (not native["passed"] or any(
-            qc.get(key) != native[key] for key in (*WINDOW_FIELDS, "energy_error"))):
+            qc.get(key) != native.get(key) for key in (*WINDOW_FIELDS, *WALL_FIELDS, "energy_error"))):
         raise ValueError("Stored QC window differs from native diagnostics")
     if ("truncated_at_stop" in root.attrs["tags"].split()) != bool(qc.get("truncated_at_stop")):
         raise ValueError("Inconsistent truncation tag")
+    if ("wall_ke_stop" in root.attrs["tags"].split()) != (qc.get("t_ke_1pct") is not None):
+        raise ValueError("Inconsistent wall KE tag")
     paths, expected_times, static = _samples(run_dir, meta, paths, qc)
 
     def read(key, shape, dtype=np.float32):

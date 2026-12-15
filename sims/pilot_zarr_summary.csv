@@ -23,9 +23,9 @@ E07_high,E07_bumper_crashbox,,3957,3848,30,1.6967,0.0
 E08_low,E08_door_side_pole,,4945,4672,17,0.9574,0.0
 E08_mid,E08_door_side_pole,,4945,4672,17,0.9619,0.0
 E08_high,E08_door_side_pole,,4945,4672,17,0.9648,0.0
-E09_low,E09_battery_underbody,,4665,4604,13,0.7312,0.0
-E09_mid,E09_battery_underbody,,4665,4604,13,0.7419,0.0
-E09_high,E09_battery_underbody,,4665,4604,14,0.8451,0.0
+E09_low,E09_battery_underbody,,4765,4704,13,0.7082,0.0
+E09_mid,E09_battery_underbody,,4765,4704,13,0.7228,0.0
+E09_high,E09_battery_underbody,,4765,4704,13,0.7583,0.0
 E10_low,E10_simple_front_end,e10_lowmass,7884,7720,30,3.1934,0.0
 E10_mid,E10_simple_front_end,e10_lowmass,7884,7720,30,3.2097,0.0
 E10_high,E10_simple_front_end,e10_lowmass,7884,7720,30,3.2023,0.0

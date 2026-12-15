@@ -6,3 +6,4 @@ E10_*/pilot/
 E0[1-9]_*/runs/
 E10_*/runs/
 batch.log
+_superseded/

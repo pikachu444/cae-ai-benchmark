@@ -127,6 +127,32 @@ class TestZarr(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Failed QC"):
             convert(self.run_dir, self.run_dir / "bad.zarr")
 
+    def test_e02_ke_endpoint_keeps_first_subthreshold_history_sample(self):
+        self.meta.update(example="E02_round_tube_oblique", impactor_node=9, history_ms=.025)
+        self.meta["params"].update(angle=15, mass=1, velocity=4)
+        (self.run_dir / "example.json").write_text(json.dumps(self.meta))
+        (self.run_dir / "example_0001.out").write_text(
+            "0 0 .001 SHELL 1 0%\n100 .1 .001 SHELL 1 1%\nNORMAL TERMINATION\n")
+        native = ("time,impactor MASS,impactor ZMOM,DATABASE_HISTORY_NODE 9 DZ,"
+                  "INTERNAL ENERGY,KINETIC ENERGY,ROTATION ENERGY,EXTERNAL WORK,"
+                  "HOURGLASS ENERGY,TIME STEP,\n")
+        history = "time_ms,impactor_force_z_kN,impactor_velocity_z_m_s,internal_J,kinetic_J,hourglass_J\n"
+        for i, vz in enumerate([-4, -2, -.4, -.35, -.3]):
+            native += f"{i/40},1,{vz},{-i},{i},{8-i},0,0,0,.001\n"
+            history += f"{i/40},0,{vz},{i},{8-i},0\n"
+        (self.run_dir / "exampleT01.csv").write_text(native)
+        (self.run_dir / "history.csv").write_text(history)
+        convert(self.run_dir, self.path)
+        self.assertEqual(verify(self.run_dir, self.path)["frames"], 2)
+        root = zarr.open_group(self.path, mode="r+")
+        self.assertEqual(root.attrs["tags"], "wall_ke_stop")
+        self.assertAlmostEqual(root.attrs["qc"]["t_ke_1pct"], .075)
+        np.testing.assert_allclose(root["time"][:], [0, .05])
+        np.testing.assert_allclose(root["history/impactor_velocity"][:], [-4, -2, -.4, -.35])
+        root.attrs["qc"] = dict(root.attrs["qc"], t_ke_1pct=.05)
+        with self.assertRaisesRegex(ValueError, "QC window"):
+            verify(self.run_dir, self.path)
+
     def test_corrupt_arrays_are_rejected(self):
         self.meta["connectors"] = []
         (self.run_dir / "example.json").write_text(json.dumps(self.meta), encoding="utf-8")

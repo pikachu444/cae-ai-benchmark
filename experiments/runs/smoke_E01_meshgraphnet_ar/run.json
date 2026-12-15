@@ -1,0 +1,45 @@
+{
+  "config": {
+    "index": "data/smoke_index_E01.csv",
+    "seed": 42,
+    "minutes": 10,
+    "amp": true,
+    "checkpointing": true,
+    "lr": 0.0002,
+    "weight_decay": 0.01,
+    "rollout_steps": 4,
+    "log_every": 20,
+    "weights": {
+      "displacement": 1.0,
+      "von_mises": 1.0,
+      "plastic_strain": 1.0
+    },
+    "model": "meshgraphnet_ar",
+    "regime": "specialist",
+    "examples": [
+      "E01"
+    ],
+    "model_args": {},
+    "name": "smoke_E01_meshgraphnet_ar"
+  },
+  "device": "cuda",
+  "params": 5594693,
+  "train_runs": [
+    "E01_square_tube_axial/E01_0001",
+    "E01_square_tube_axial/E01_0002",
+    "E01_square_tube_axial/E01_0003",
+    "E01_square_tube_axial/E01_0004",
+    "E01_square_tube_axial/E01_0005",
+    "E01_square_tube_axial/E01_0006",
+    "E01_square_tube_axial/E01_0007",
+    "E01_square_tube_axial/E01_0008",
+    "E01_square_tube_axial/E01_0009",
+    "E01_square_tube_axial/E01_0010",
+    "E01_square_tube_axial/E01_0011"
+  ],
+  "val_runs": [
+    "E01_square_tube_axial/E01_0012",
+    "E01_square_tube_axial/E01_0013",
+    "E01_square_tube_axial/E01_0014"
+  ]
+}

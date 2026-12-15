@@ -25,11 +25,13 @@ pilots and uses observed run times as each example completes.
   The coordinator appends all outcomes to `sims/batch_progress.csv`.
 - A `.verified` marker always wins. For unmarked runs the scheduler reads
   the latest record per run ID in each example's `failed.csv` before
-  launching workers. A failure under the current `qc.RULE_VERSION`
-  (`stop-v1`) is skipped with its evidence intact. An absent or different
-  version is retried. The first new failure upgrades a legacy CSV and
-  preserves old entries with blank versions. Bump the version when the
-  acceptance rule changes. A preview shows why a row would be skipped.
+  launching workers. The current rule is `contact-ke-v2`. Failures under
+  this rule stay skipped. Of the `stop-v1` failures, only E09, E02 wall
+  travel rejections and the converter's quote errors qualify for retry.
+  E03_0013 retains its previous rejection. Earlier unversioned failures
+  remain eligible. The preview reports the original rule for skips and
+  totals the rows to run and skip. A new failure upgrades a legacy CSV
+  while preserving earlier measurements and versions.
 - Interrupted rows without a terminal record and eligible retries start
   fresh. Their unmarked store and partial `sims/<example>/runs/<run_id>`
   are removed before generation. Preserve any diagnostics you need before
@@ -43,6 +45,47 @@ pilots and uses observed run times as each example completes.
   Native decks, metadata, histories, solver listings and logs remain.
   Wall time in the store and index is Starter through native conversion.
   Progress also records solver time and elapsed time including Zarr checks.
+
+## Initial contact clearance
+
+Before writing E06–E10, the generator checks every distinct part pair in
+the single-surface contact set, including welded sheets. The smooth tool
+has its own interface. [The gap check](generators/contact.py) splits each
+quad along diagonal 1–3, measures the smallest separation of the two
+triangulated midsurfaces and subtracts both nominal half-thicknesses. It
+checks intersections, vertex-to-face distances and finite edge pairs.
+The target is nonnegative clearance. A gap below −0.02 mm stops generation
+with the part IDs and gap. This geometric tolerance does not alter the
+contact cards. Penalty overlap can still develop during impact.
+
+The [assembly sweep and pilot review](CHANGELOG_chunk2.md) cover all 690
+multipart rows. E09 now has a 60 mm tray and 12 mm of free space under
+the modules. Previous E09 stores and run directories are preserved in
+`data/_superseded/E09_20261216/` and `sims/_superseded/E09_20261216/`.
+The old markers are outside the index and all 168 E09 rows are pending.
+
+## E02 wall stop and fixed base
+
+The [translated termination card](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/control_termination_lsdyna_r.htm)
+provides a time horizon. Its energy parameter limits energy imbalance.
+The [E02 generator](generators/E02_round_tube_oblique.py) sizes the horizon
+from initial energy divided by estimated mean crush force. The inclined
+plan rows receive 65.05–81.05 ms. Native output runs to that horizon.
+
+On the 0.05 ms history clock, the first sample with absolute guided-wall
+momentum below 10% of its initial magnitude has less than 1% of the initial
+wall KE. For the 85 kg wall at 8 m/s this requires |VZ| < 0.8 m/s.
+QC records the event time in ms as `t_ke_1pct`, the measured ratio as
+`wall_ke_fraction` and the smallest remaining vertical stroke as
+`rim_clearance_mm`. After accounting for both shell offsets, the fixed
+rim is reached at 200 + 0.25 / cos(angle) mm of vertical travel. A hit at
+any point in the native history fails the row as physically ill-posed.
+A missing KE event also fails, with a separate reason.
+
+Verified new E02 stores carry `wall_ke_stop`. They include the first
+qualifying history sample and animations through that time, subject to
+the energy window below. Native files and the requested `params.end_time`
+retain the full horizon. Previously verified E02 stores keep their clocks.
 
 ## Energy check at impactor stop
 
@@ -61,7 +104,7 @@ fractions. Check the full run first.
 
 | Energy result | Stored data |
 |---|---|
-| Full error < 0.05 | Keep every sample, including rebound and the terminal frame. |
+| Full error < 0.05 | Keep every sample through the E02 KE event or, for other examples, through the terminal frame. |
 | Full error ≥ 0.05 and window error < 0.05 | Add `truncated_at_stop`. Keep each frame and history row whose own timestamp is at or before the cutoff. |
 | Both errors ≥ 0.05 | Reject and log the run. |
 
@@ -125,9 +168,19 @@ Keep recipe exports separate from the verified study data.
 
 ## Checks and revised budget
 
+On 2026-12-16, after the [five targeted reruns](CHANGELOG_chunk1.md)
+and [E09 pilot replacements](CHANGELOG_chunk2.md), the unrestricted
+`sims/batch.py --dry-run` preview selected **1,227 of 1,355 rows**.
+The 128 skips comprise 125 verified stores, the two E02 base strikes
+and the unchanged E03_0013 rejection. All 168 E09 rows are included in
+the 1,227. The full batch remained stopped. The eight targeted solves
+used four threads each, at most two at once, and a process-local
+`CRASH_MIN_FREE_GB=0.55` with both memory checks enabled. The batch
+default remains 1.0 GiB.
+
 The [pilot verification table](pilot_zarr_summary.csv) lists compressed
 sizes in decimal MB. All 30 active pilots and the three low-mass E10
-controls passed across 1,290 frames. Comparing
+controls passed across 1,289 frames after replacing the E09 pilots. Comparing
 displacement, von Mises stress and plastic strain on the first, middle
 and last frames gave zero maximum absolute difference. The pilot stores
 were temporary and do not enter the index. The published NVIDIA reader
@@ -143,7 +196,7 @@ reports the revised rail strains and bumper clearances. None of the three
 new E10 pilots triggered `bumper_outside_wall_y`. The tag remains active
 for complete loss of vertical overlap in future runs.
 
-The simulation suite passed 45 tests and Step 2 passed 13. Run the two
+The simulation suite passed 57 tests and Step 2 passed 13. Run the two
 suites and the bounded check from the repository root with the following
 commands. With the markers in place, the last command skips all three rows.
 
@@ -154,7 +207,8 @@ $env:PYTHONUTF8 = '1'
 .venv\Scripts\python.exe -B sims\batch.py --examples E01 --limit 3
 ```
 
-Replacing the 42 kg E10 time in the [original estimate](budget_estimate.md)
+The following budget predates the E02 and E09 revisions. Replacing
+the 42 kg E10 time in the [original estimate](budget_estimate.md)
 with the revised 608.7 s mean gives approximately 15.72 h at two workers
 for all 1,355 rows, or 19.64 h with the same 25% allowance. The low
 pilot ran mostly alone, so actual throughput may differ. Pilot means suggest

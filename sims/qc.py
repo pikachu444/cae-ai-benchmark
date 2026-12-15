@@ -6,6 +6,7 @@ Checks, Energy Balance). Hourglass and contact energy are separate outputs.
 """
 
 import csv
+import io
 import json
 import math
 import re
@@ -13,31 +14,39 @@ from pathlib import Path
 from threading import Lock
 
 
-RULE_VERSION = "stop-v1"
+RULE_VERSION = "contact-ke-v2"
 STOP_MARGIN_MS = 0.5  # One animation interval, ten native history intervals.
 ENERGY_LIMIT = 0.05
 WINDOW_FIELDS = ("rule_version", "t_stop", "qc_window_end", "energy_error_full",
                  "energy_error_window", "truncated_at_stop")
+WALL_FIELDS = ("t_ke_1pct", "wall_ke_fraction", "rim_clearance_mm")
 _FAILURE_FIELDS = (
     "run_id", "termination", "hg_ratio", "part_he_ratio", "energy_error",
-    "dt_drop", "negative_volume", "reason", *WINDOW_FIELDS,
+    "dt_drop", "negative_volume", "reason", *WINDOW_FIELDS, *WALL_FIELDS,
 )
 _FAILURE_LOCK = Lock()
+
+
+_NATIVE_CHANNEL = r"(?:DATABASE_HISTORY_NODE +\d+|TH-INTER +\d+ +CONTACT\w*) +\w+\b"
 
 
 def _history_label(field: str) -> str:
     # th_to_csv can leave non-text bytes after the padded variable token.
     # Keep the facility, ID and variable, especially VZ for rigid bodies.
     label = " ".join(field.split())
-    match = re.match(r"(?:DATABASE_HISTORY_NODE \d+|TH-INTER \d+ CONTACT\w*) \w+\b", label)
+    match = re.match(_NATIVE_CHANNEL, label)
     return match[0] if match else label
 
 
 def read_history(path: Path) -> list[dict[str, float]]:
     """Read th_to_csv output, collapsing space padding in part/variable names."""
-    with Path(path).open(newline="", encoding="latin-1") as source:
-        if source.read(3) != "\xef\xbb\xbf":
-            source.seek(0)
+    raw = Path(path).read_bytes().removeprefix(b"\xef\xbb\xbf").decode("latin-1")
+    # th_to_csv writes up to three stray bytes (four with CRLF expansion)
+    # after a padded node/interface variable. An unescaped quote there breaks
+    # CSV tokenization. Strip only this suffix, leaving CSV validation strict.
+    raw = re.sub(r'("' + _NATIVE_CHANNEL + r') {2,}.{1,4} "(?=,|\r?$)', r'\1"',
+                 raw, flags=re.DOTALL | re.MULTILINE)
+    with io.StringIO(raw, newline="") as source:
         reader = csv.reader(source, strict=True)
         names = [_history_label(name) for name in next(reader, [])]
         # The native converter adds an extra comma to the header only.
@@ -78,10 +87,8 @@ def impactor_motion(rows, meta):
     return mass, [r[vz[0]] * mass for r in rows], vz[0]
 
 
-def _stop_time(rows, meta):
-    if meta is not None:
-        _, motion, _ = impactor_motion(rows, meta)
-    else:
+def _stop_time(rows, motion):
+    if motion is None:
         # Standalone diagnostics without a deck can only identify a unique
         # tracked node. Ambiguous evidence cannot rescue a failed full run.
         channels = [k for k in rows[0] if k.endswith(" VZ")]
@@ -93,6 +100,27 @@ def _stop_time(rows, meta):
             t0, t1 = rows[i]["time"], rows[i+1]["time"]
             return t0 + (t1 - t0) * (-a / (b - a))
     return None
+
+
+def _wall_stop(rows, meta, momentum):
+    """First native sample below 1% guided-wall KE and minimum full-run rim clearance."""
+    if __package__:
+        from .generators.E02_round_tube_oblique import rim_travel_mm
+    else:
+        from generators.E02_round_tube_oblique import rim_travel_mm
+
+    # Constant rigid mass and one free translational DOF. Total system KE
+    # also contains the bending tube and cannot identify this event.
+    dz = f"DATABASE_HISTORY_NODE {meta['impactor_node']} DZ"
+    limit = rim_travel_mm(meta["params"]["angle"])
+    travel = -min(row[dz] for row in rows)
+    event = next((i for i, value in enumerate(momentum)
+                  if abs(value) < 0.1 * abs(momentum[0])), None)
+    return {
+        "t_ke_1pct": rows[event]["time"] if event is not None else None,
+        "wall_ke_fraction": (momentum[event] / momentum[0])**2 if event is not None else None,
+        "rim_clearance_mm": limit - travel,
+    }
 
 
 def _step_drop(steps: list[float]) -> float:
@@ -135,7 +163,10 @@ def _history_metrics(rows, meta, engine_errors):
         return r["INTERNAL ENERGY"] + r["KINETIC ENERGY"] + r["ROTATION ENERGY"]
 
     reference = energy(rows[0]) - rows[0]["EXTERNAL WORK"]
-    stop = _stop_time(rows, meta)
+    motion = impactor_motion(rows, meta)[1] if meta is not None else None
+    stop = _stop_time(rows, motion)
+    wall = (_wall_stop(rows, meta, motion)
+            if meta and meta.get("example") == "E02_round_tube_oblique" else {})
     end = meta["params"]["end_time"] if meta else max(rows[-1]["time"], engine_errors[-1][0])
     window = min(stop + STOP_MARGIN_MS, end) if stop is not None else end
     # Include terminal output rounded just beyond the nominal end on a full run.
@@ -161,6 +192,7 @@ def _history_metrics(rows, meta, engine_errors):
     # separate from the global perturbation hourglass energy used by the gate.
     part_he = [abs(v) for key, v in rows[-1].items() if key.endswith(" HE")]
     return {
+        **wall,
         "hg_ratio": hg_ratio,
         "part_he_ratio": sum(part_he) / final_ie if part_he else None,
         "t_stop": stop, "qc_window_end": window,
@@ -209,6 +241,13 @@ def evaluate(run_dir: Path, meta=None) -> dict:
         metrics = _history_metrics(read_history(history), meta, engine_errors)
         metrics["dt_drop"] = max(metrics["dt_drop"], result["dt_drop"])
         result.update(metrics)
+        if "rim_clearance_mm" in metrics:
+            if metrics["rim_clearance_mm"] <= 0:
+                reasons.append("E02 physically ill-posed: wall reached the fixed base "
+                               f"(minimum rim clearance {metrics['rim_clearance_mm']:.3f} mm)")
+            elif metrics["t_ke_1pct"] is None:
+                reasons.append("E02 wall KE never fell below 1% of initial KE "
+                               f"by {meta['params']['end_time']:g} ms")
     except (OSError, ValueError, KeyError, csv.Error) as exc:
         reasons.append(f"time history: {exc}")
 

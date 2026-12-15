@@ -100,6 +100,31 @@ class TestBatch(unittest.TestCase):
                 self.assertEqual(batch.process(run, 1)["status"], "ok")
                 solve.assert_called_once()
 
+    def test_stop_v1_retries_only_changed_decks_and_history_failures(self):
+        affected = {"E02": "energy_error=0.09; E02 wall travel 201 mm",
+                    "E04": """time history: ',' expected after '"'""",
+                    "E06": """time history: ',' expected after '"'""",
+                    "E09": "energy_error=0.055"}
+        cases = {**affected, "E03": "energy_error=0.056", "E07": "time history: missing data"}
+        runs = []
+        for code, reason in cases.items():
+            example = batch.EXAMPLES[code].__name__.split(".")[-1]
+            run = replace(self.run, example=example, run_id=code + "_0001")
+            runs.append(run)
+            log = self.sims / example / "failed.csv"
+            log.parent.mkdir()
+            with log.open("w", newline="") as out:
+                csv.writer(out).writerows([["run_id", "reason", "rule_version"],
+                                          [run.run_id, reason, "stop-v1"]])
+        failures = batch.current_failures(runs)
+        self.assertEqual({r.example[:3] for r in runs if not batch.skip_reason(r, failures)},
+                         set(affected))
+        self.assertIn("stop-v1", batch.skip_reason(runs[-1], failures))
+        # The latest terminal record supersedes the old parser failure.
+        run = runs[1]
+        batch.qc.log_failure(self.sims / run.example, run.run_id, dict(passed=False, reason="bad"))
+        self.assertIn(batch.qc.RULE_VERSION, batch.skip_reason(run, batch.current_failures(runs)))
+
     def test_crash_retries_once_and_logs_only_terminal_failure(self):
         run = self.run
         with patch.object(batch, "launch", return_value={"error": "Engine failed", "total_s": 4}) as runner:

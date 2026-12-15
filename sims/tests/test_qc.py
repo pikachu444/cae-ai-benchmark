@@ -86,6 +86,36 @@ class QualityGates(unittest.TestCase):
         self.assertIsNone(result["t_stop"])
         self.assertEqual(result["energy_error_full"], result["energy_error_window"])
 
+    def test_e02_wall_event_requires_low_ke_and_full_rim_clearance(self):
+        meta = dict(example="E02_round_tube_oblique", impactor_node=7, history_ms=.05,
+                    params=dict(angle=30, velocity=8, mass=85, end_time=.15))
+
+        def check(speeds, travel):
+            # Leave global KE well above 1%. The tube can continue to move.
+            text = ("time,INTERNAL ENERGY,KINETIC ENERGY,ROTATION ENERGY,EXTERNAL WORK,"
+                    "HOURGLASS ENERGY,TIME STEP,DATABASE_HISTORY_NODE 7 VZ,"
+                    "DATABASE_HISTORY_NODE 7 DZ,\n")
+            for i, (vz, dz) in enumerate(zip(speeds, [0, -100, -travel, -190])):
+                text += f"{i/20},{i*800},{2720-i*800},0,0,0,.001,{vz},{dz}\n"
+            self.history.write_text(text)
+            return evaluate(self.run_dir, meta)
+
+        slow = check([-8, -.8, -.79, -.45], 200.26)
+        self.assertTrue(slow["passed"], slow)
+        self.assertIsNone(slow["t_stop"])
+        self.assertAlmostEqual(slow["t_ke_1pct"], .1)
+        self.assertAlmostEqual(slow["wall_ke_fraction"], (.79/8)**2)
+        self.assertAlmostEqual(slow["rim_clearance_mm"], .028675135, places=6)
+        for speeds in ([-8, -4, -2, -.8], [-8, -4, -2, 2]):
+            result = check(speeds, 180)
+            self.assertFalse(result["passed"])
+            self.assertIn("never fell below 1%", result["reason"])
+        # A recorded reversal must not rescue contact with the constrained rim.
+        strike = check([-8, -.7, -.2, 3], 200.29)
+        self.assertFalse(strike["passed"])
+        self.assertIn("fixed base", strike["reason"])
+        self.assertLess(strike["rim_clearance_mm"], 0)
+
     def test_late_history_failure_can_be_truncated_but_other_gates_stay_full(self):
         self.rebound(late_error=1)
         self.history.write_text(self.history.read_text().replace(".8,99", ".8,110"))
@@ -139,6 +169,31 @@ class QualityGates(unittest.TestCase):
             b'"time","DATABASE_HISTORY_NODE 7 VZ   abc","DATABASE_HISTORY_NODE 7 VZ   \x8f",\r\n')
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             read_history(self.history)
+
+    def test_native_unescaped_quotes_in_channel_padding(self):
+        # Original header, first two samples and last sample from each failed run.
+        for run, suffix, node, speed, travel, force in (
+            ("E04_0005", b'/"H', 5777, -10.80217, -2.713956, -45.42183),
+            ("E06_0002", b'Q"M', 2107, -9.989741, -38.10400, 13.83353),
+        ):
+            with self.subTest(run=run):
+                fixture = Path(__file__).parent / "fixtures" / f"{run}T01.csv.gz"
+                raw = gzip.decompress(fixture.read_bytes())
+                self.assertIn(suffix, raw)
+                self.history.write_bytes(raw)
+                first, second, last = read_history(self.history)
+                self.assertEqual(first[f"DATABASE_HISTORY_NODE {node} VZ"], speed)
+                self.assertEqual(last[f"DATABASE_HISTORY_NODE {node} DZ"], travel)
+                self.assertEqual(last["TH-INTER 1 CONTACT FNZ"], force)
+                if run == "E06_0002":
+                    self.assertEqual(second["TH-INTER 2 CONTACT_OPTION_SURFACE_TO_SURFACE FNZ"],
+                                     -1.728940)
+
+    def test_malformed_csv_outside_native_padding_still_fails(self):
+        for raw in ('"time","plate"HE"\n0,1\n', '"time","plate HE"\n0,"1"2\n'):
+            with self.subTest(raw=raw), self.assertRaises(csv.Error):
+                self.history.write_text(raw)
+                read_history(self.history)
 
     def test_contact_ids_and_embedded_padding_bytes(self):
         self.history.write_bytes(

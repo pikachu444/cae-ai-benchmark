@@ -225,6 +225,12 @@ class Model:
                 lines.extend(["*MAT_RIGID", card(pid, rho, 210, 0.3),
                               card(1, 4 if pid == 2 else 7, 7), card(0)])
 
+        contact_parts = sorted(self.parts if wall_friction is None else sheets)
+        if len(sheets) > 1:
+            from .contact import check_initial_gaps
+
+            check_initial_gaps(self.nodes, self.quads, {i: thickness[i] for i in contact_parts})
+
         lines.append("*NODE")
         lines.extend(f"{i:8d}{x:16.8f}{y:16.8f}{z:16.8f}"
                      for i, (x, y, z) in enumerate(self.nodes, 1))
@@ -249,7 +255,7 @@ class Model:
         sid, stype = 1, 3
         if wall_friction is not None and len(sheets) > 1:
             sid, stype = 10, 2
-            lines.extend(["*SET_PART_LIST", card(sid), card(*sorted(sheets))])
+            lines.extend(["*SET_PART_LIST", card(sid), card(*contact_parts)])
         scope = card(0, 0, 5) if wall_friction is None else card(sid, 0, stype)
         scales = card(1, 1, 0, 0, 1, 1, 1, 1)
         lines.extend(["*INITIAL_VELOCITY", card(2), card(0, 0, -velocity),
@@ -270,7 +276,7 @@ class Model:
             "parts": parts, "part_ids": sorted(self.parts), "part_id": [q[0] for q in self.quads],
             "thickness": [thickness[q[0]] for q in self.quads], "connectors": self.connectors,
             "contact": {"keyword": "*CONTACT_AUTOMATIC_SINGLE_SURFACE", "friction": p["friction"],
-                        "parts": sorted(self.parts if wall_friction is None else sheets)},
+                        "parts": contact_parts},
             "impactor_node": self.parts[2][0], "elform": 2, "nip": 5,
             "expected_opencourant_ishell": 24, "animation_ms": 0.5, "history_ms": 0.05,
         }

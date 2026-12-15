@@ -1,8 +1,10 @@
-run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason,rule_version,t_stop,qc_window_end,energy_error_full,energy_error_window,truncated_at_stop
-E02_mid,normal,0.0,0.00011799372327994599,0.1314275153435893,1.7680434158942446,False,energy_error=0.131428 (limit < 0.05),,,,,,
-E02_high,normal,0.0,9.851529405010396e-05,0.306,1.6085141903171953,False,energy_error=0.306 (limit < 0.05),,,,,,
-E02_mid,normal,0.0,0.0001168084027764804,0.0030191831952023776,1.5854383989753615,False,"Physical review: smooth wall at 11.5 m/s approached fixed rim (over 198 mm stroke), still descending at end",,,,,,
-E02_high,normal,0.0,7.097848371847795e-05,0.004208195559112154,1.624789207419899,False,"Physical review: smooth wall at 11.5 m/s approached fixed rim (over 198 mm stroke), still descending at end",,,,,,
-E02_0002,normal,0.0,0.00012602692598418763,0.095,1.8465727957476983,False,"energy_error=0.095 (limit < 0.05); E02 wall travel 201.24 mm, final VZ 2.445 m/s",stop-v1,40.22579448137074,40.72579448137074,0.095,0.095,False
-E02_0005,normal,0.0,8.383743973366535e-05,0.006,1.6175153889199776,False,"E02 wall travel 187.17 mm, final VZ -0.453 m/s",stop-v1,,65.05,0.006,0.006,False
-E02_0013,normal,0.0,0.00018600198702588977,0.212,1.6166107382550334,False,"energy_error=0.212 (limit < 0.05); E02 wall travel 201.78 mm, final VZ 3.662 m/s",stop-v1,36.434485369791275,36.934485369791275,0.212,0.212,False
+run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason,rule_version,t_stop,qc_window_end,energy_error_full,energy_error_window,truncated_at_stop,t_ke_1pct,wall_ke_fraction,rim_clearance_mm
+E02_mid,normal,0.0,0.00011799372327994599,0.1314275153435893,1.7680434158942446,False,energy_error=0.131428 (limit < 0.05),,,,,,,,,
+E02_high,normal,0.0,9.851529405010396e-05,0.306,1.6085141903171953,False,energy_error=0.306 (limit < 0.05),,,,,,,,,
+E02_mid,normal,0.0,0.0001168084027764804,0.0030191831952023776,1.5854383989753615,False,"Physical review: smooth wall at 11.5 m/s approached fixed rim (over 198 mm stroke), still descending at end",,,,,,,,,
+E02_high,normal,0.0,7.097848371847795e-05,0.004208195559112154,1.624789207419899,False,"Physical review: smooth wall at 11.5 m/s approached fixed rim (over 198 mm stroke), still descending at end",,,,,,,,,
+E02_0002,normal,0.0,0.00012602692598418763,0.095,1.8465727957476983,False,"energy_error=0.095 (limit < 0.05); E02 wall travel 201.24 mm, final VZ 2.445 m/s",stop-v1,40.22579448137074,40.72579448137074,0.095,0.095,False,,,
+E02_0005,normal,0.0,8.383743973366535e-05,0.006,1.6175153889199776,False,"E02 wall travel 187.17 mm, final VZ -0.453 m/s",stop-v1,,65.05,0.006,0.006,False,,,
+E02_0013,normal,0.0,0.00018600198702588977,0.212,1.6166107382550334,False,"energy_error=0.212 (limit < 0.05); E02 wall travel 201.78 mm, final VZ 3.662 m/s",stop-v1,36.434485369791275,36.934485369791275,0.212,0.212,False,,,
+E02_0002,normal,0.0,0.000124307305506725,0.096,1.8457854406130267,False,E02 physically ill-posed: wall reached the fixed base (minimum rim clearance -0.986 mm); energy_error=0.096 (limit < 0.05),contact-ke-v2,40.20948558487321,40.70948558487321,0.096,0.096,False,40.15018,0.004449138460968906,-0.9860700872817745
+E02_0013,normal,0.0,0.00018899443143085578,0.212,1.6170818302256675,False,E02 physically ill-posed: wall reached the fixed base (minimum rim clearance -1.510 mm); energy_error=0.212 (limit < 0.05),contact-ke-v2,36.43458749941493,36.93458749941493,0.212,0.212,False,36.40001,0.0020001813894751567,-1.5101606867453086

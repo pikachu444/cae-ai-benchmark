@@ -1,5 +1,82 @@
 # E01–E02 corrections and E06–E10 pilot review
 
+## 2026-12-16 · Chunk 3c initial gaps and E09 floor clearance
+
+The [new generator check](generators/contact.py) measures minimum
+triangle separation for every pair of parts in the single-surface set,
+including edge and face intersections. It subtracts both shell
+half-thicknesses and rejects a gap below −0.02 mm before writing a deck.
+The tolerance does not change any solver contact setting.
+
+All 690 multipart plan rows generated successfully, including 40 OOD
+and 50 contact-study rows. These are the smallest surface gaps over all
+part pairs and rows. The separate rigid tool interface is outside this set.
+
+| Example | Plan rows | Smallest initial gap, mm | Parts at the minimum |
+|---|---:|---:|---|
+| E06 | 138 | 0.050 | Hat flanges |
+| E07 | 138 | 0.050 | Welded box interfaces |
+| E08 | 158 | 3.446 | Beam and inner panel |
+| E09 | 168 | 0.150 | Left and right modules |
+| E10 | 88 | 0.050 | Welded sheets |
+
+All 56 previously verified E06, E07, E08 and E10 decks matched the new
+generators byte for byte. The 14 archived E09 batch decks also had
+positive initial clearances, with minima from 0.157 to 0.300 mm. The
+0.33 mm overlap in the earlier low pilot developed **during impact**.
+
+The original E09_0014 reached 7.5% native error. At 1.800 ms its contact
+energy was 16.78 J out of 227.52 J initial KE. Friction contributed
+12.36 J, elastic storage 4.31 J and damping 0.11 J. The
+[native error](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/computation_checks_r.htm)
+excludes contact work. Adding it back as a diagnostic left a −0.084%
+residual at that sample. The acceptance limit remains strictly below 5%
+on the original measure.
+
+The [revised tray](generators/E09_battery_underbody.py) has 12 mm of
+clear space ahead of the module seam, up from 8 mm. This allows more
+local deformation before sliding against the two 2.5 mm shell envelopes.
+An extra 5 mm mesh row deepens the tray to 60 mm and keeps the cross
+members inside the rim. Module spacing, sheet gauges, welds, friction,
+time step controls and loading are unchanged. The new midpoint's peak
+contact energy fell from 8.22 to 6.34 J. The frictional component at
+those peaks fell from 5.33 to 2.91 J.
+
+### Revised E09 pilots
+
+All three passed on their entire records. Each 4,765-node deck has
+4,704 shells and four verified welds. The following measurements use
+the [native histories](pilot_summary.csv) for reversal, velocity and
+energy, and the 0.5 ms animation samples for peak tray displacement.
+
+| Pilot | Full error | First reversal, ms | Final VZ, m/s | Tray dent, mm | Final module IE left / right, J |
+|---|---:|---:|---:|---:|---:|
+| Low | 1.137% | 3.149 | +2.314 | 15.59 | 21.13 / 0.09 |
+| Mid | 3.600% | 2.318 | +3.050 | 14.43 | 10.29 / 10.24 |
+| High | 0.800% | 2.412 | +3.047 | 16.74 | 0.73 / 29.44 |
+
+The ±15 mm strikes predominantly loaded the nearer module. In the
+[central strike](../reports/figures/E09_battery_underbody_pilot.png)
+both modules moved about 2.27 mm and the two cross members absorbed
+13.77 and 13.71 J. The [sampled gaps](../reports/figures/pilot_contact_sequence.png)
+first closed between the tray and the nearer module at 2.0, 2.0 and
+1.5 ms. Both modules came into contact in each pilot. The largest
+sampled tray-to-module penalty overlap was 0.262 mm during the low
+impact. No sampled midsurfaces crossed, no physical shells were lost
+and weld lengths changed by less than 0.0001 mm. The model represents
+module envelopes only. The shared interface cannot isolate pair forces.
+
+All Engines terminated normally, with zero global hourglass energy,
+no reported negative volumes and time-step ratios below 1.21. Each of
+the [three conversions](pilot_zarr_summary.csv) retained 13 frames with
+zero maximum difference on the sampled VTK fields. These pilots qualify
+the revised corners only. The full E09 plan still requires native QC.
+
+The six old stores, 14 batch run directories and nine prior pilot
+directories are preserved under the dated [archive paths](BATCH.md#initial-contact-clearance).
+All 168 E09 plan rows remain eligible. The [E02 and history notes](CHANGELOG_chunk1.md)
+cover the other targeted reruns.
+
 ## 2026-12-15 · Chunk 3b stop-window recheck
 
 The [new QC rule](BATCH.md#energy-check-at-impactor-stop) changed **zero

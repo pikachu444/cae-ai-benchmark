@@ -36,7 +36,7 @@ else:
 SIMS = Path(__file__).resolve().parent
 DATA = SIMS.parent / "data"
 GATES = ("termination", "hg_ratio", "part_he_ratio", "energy_error", "dt_drop", "negative_volume",
-         *qc.WINDOW_FIELDS)
+         *qc.WINDOW_FIELDS, *qc.WALL_FIELDS)
 INDEX = ("run_id", "example", "split", "tags", "params", "nodes", "elements", "wall_time_s", *GATES)
 PROGRESS = ("timestamp", "run_id", "example", "split", "status", "solver_s", "total_s",
             "qc", "zarr_MB", "disk_free_GB")
@@ -91,21 +91,33 @@ def read_plan(examples=None, order="interleave", limit=None):
 
 def current_failures(runs):
     """Snapshot the latest failure per row before workers can append to these logs."""
-    versions = {}
+    latest = {}
     for example in {run.example for run in runs}:
         path = SIMS / example / "failed.csv"
         if path.is_file():
             with path.open(encoding="utf-8", newline="") as source:
                 for row in csv.DictReader(source):
-                    versions[example, row["run_id"]] = row.get("rule_version")
-    return {key for key, version in versions.items() if version == qc.RULE_VERSION}
+                    latest[example, row["run_id"]] = row
+    blocked = {}
+    for key, row in latest.items():
+        version = row.get("rule_version")
+        if version == "stop-v1":
+            # Carry forward unaffected rejections without rewriting their evidence.
+            code, reason = key[0][:3], row.get("reason", "")
+            if (code == "E09" or (code == "E02" and "E02 wall travel" in reason)
+                    or reason.startswith("time history: ',' expected after")):
+                continue
+        elif version != qc.RULE_VERSION:
+            continue
+        blocked[key] = version
+    return blocked
 
 
 def skip_reason(run, failures):
     if run.marker.is_file():
         return "verified"
     if (run.example, run.run_id) in failures:
-        return f"failed under QC rule {qc.RULE_VERSION}"
+        return f"failed under QC rule {failures[run.example, run.run_id]}"
     return ""
 
 
@@ -343,11 +355,13 @@ def main(argv=None):
     runs = read_plan(args.examples, args.order, args.limit)
     if args.dry_run:
         failures = current_failures(runs)
+        pending = 0
         for run in runs:
             reason = skip_reason(run, failures)
             action = "skip" if reason else "run"
+            pending += not reason
             print(f"{action} {run.run_id} {run.example} {run.split} {reason}".rstrip())
-        print(f"{len(runs)} rows, no changes")
+        print(f"{len(runs)} rows, {pending} to run, {len(runs) - pending} to skip, no changes")
         return 0
     min_free = float(os.environ.get("CRASH_MIN_FREE_GB", "1.0"))
     if not math.isfinite(min_free) or min_free <= 0:

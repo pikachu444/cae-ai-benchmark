@@ -1,0 +1,1351 @@
+{
+  "split": "val",
+  "runs": 3,
+  "loss": 5.253063644276184,
+  "overall": {
+    "displacement_rmse_mm": 33.38423464347009,
+    "von_mises_rmse_GPa": 0.25699860917250317,
+    "plastic_strain_rmse": 0.1150651923966627
+  },
+  "per_time": [
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 1,
+      "time_ms": 0.5001230239868164,
+      "displacement_rmse_mm": 0.9360508276628898,
+      "von_mises_rmse_GPa": 0.34280725989072014,
+      "plastic_strain_rmse": 0.024808693765512816
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 2,
+      "time_ms": 1.0003399848937988,
+      "displacement_rmse_mm": 1.2645470501166556,
+      "von_mises_rmse_GPa": 0.348072833916546,
+      "plastic_strain_rmse": 0.04492362498252976
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 3,
+      "time_ms": 1.5002199411392212,
+      "displacement_rmse_mm": 1.9791360193234977,
+      "von_mises_rmse_GPa": 0.3323294087783,
+      "plastic_strain_rmse": 0.06088000685643463
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 4,
+      "time_ms": 2.0002999305725098,
+      "displacement_rmse_mm": 2.818976564149798,
+      "von_mises_rmse_GPa": 0.3063929209892078,
+      "plastic_strain_rmse": 0.07329228464538243
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 5,
+      "time_ms": 2.500030040740967,
+      "displacement_rmse_mm": 3.6529320719882077,
+      "von_mises_rmse_GPa": 0.30199439874213035,
+      "plastic_strain_rmse": 0.08244130386427219
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 6,
+      "time_ms": 3.0000200271606445,
+      "displacement_rmse_mm": 4.462144518909477,
+      "von_mises_rmse_GPa": 0.3013215947051916,
+      "plastic_strain_rmse": 0.08819644393313529
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 7,
+      "time_ms": 3.500109910964966,
+      "displacement_rmse_mm": 5.289131845640631,
+      "von_mises_rmse_GPa": 0.3276008075246345,
+      "plastic_strain_rmse": 0.09361589895142927
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 8,
+      "time_ms": 4.000050067901611,
+      "displacement_rmse_mm": 6.24476135950292,
+      "von_mises_rmse_GPa": 0.34445607964056557,
+      "plastic_strain_rmse": 0.09957465995096891
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 9,
+      "time_ms": 4.500120162963867,
+      "displacement_rmse_mm": 7.225143016924108,
+      "von_mises_rmse_GPa": 0.348989581436235,
+      "plastic_strain_rmse": 0.10644064743908982
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 10,
+      "time_ms": 5.000040054321289,
+      "displacement_rmse_mm": 8.228149984199176,
+      "von_mises_rmse_GPa": 0.3394107352243893,
+      "plastic_strain_rmse": 0.11073386408443317
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 11,
+      "time_ms": 5.500150203704834,
+      "displacement_rmse_mm": 9.265010029331513,
+      "von_mises_rmse_GPa": 0.3387808232856388,
+      "plastic_strain_rmse": 0.11510825642206161
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 12,
+      "time_ms": 6.000060081481934,
+      "displacement_rmse_mm": 10.320099853543226,
+      "von_mises_rmse_GPa": 0.33067390972215227,
+      "plastic_strain_rmse": 0.1195357048763069
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 13,
+      "time_ms": 6.500060081481934,
+      "displacement_rmse_mm": 11.38283696889223,
+      "von_mises_rmse_GPa": 0.32421257178699775,
+      "plastic_strain_rmse": 0.12333830974114897
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 14,
+      "time_ms": 7.0001702308654785,
+      "displacement_rmse_mm": 12.454190559103866,
+      "von_mises_rmse_GPa": 0.3205522174140079,
+      "plastic_strain_rmse": 0.12638429179129018
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 15,
+      "time_ms": 7.5000200271606445,
+      "displacement_rmse_mm": 13.536417505118756,
+      "von_mises_rmse_GPa": 0.31740718979021987,
+      "plastic_strain_rmse": 0.1287428988160117
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 16,
+      "time_ms": 8.000060081481934,
+      "displacement_rmse_mm": 14.634081038696571,
+      "von_mises_rmse_GPa": 0.30669403751424906,
+      "plastic_strain_rmse": 0.13115585060844623
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 17,
+      "time_ms": 8.500149726867676,
+      "displacement_rmse_mm": 15.743834229825394,
+      "von_mises_rmse_GPa": 0.3259598675268398,
+      "plastic_strain_rmse": 0.13472931388165732
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 18,
+      "time_ms": 9.000109672546387,
+      "displacement_rmse_mm": 16.890197921819553,
+      "von_mises_rmse_GPa": 0.32537727791092186,
+      "plastic_strain_rmse": 0.13843940197563695
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 19,
+      "time_ms": 9.5001802444458,
+      "displacement_rmse_mm": 18.072985436878838,
+      "von_mises_rmse_GPa": 0.32482421141863055,
+      "plastic_strain_rmse": 0.14183025226440002
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 20,
+      "time_ms": 10.000100135803223,
+      "displacement_rmse_mm": 19.297641833685535,
+      "von_mises_rmse_GPa": 0.32482854236136993,
+      "plastic_strain_rmse": 0.14481183477643592
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 21,
+      "time_ms": 10.500200271606445,
+      "displacement_rmse_mm": 20.57099832488309,
+      "von_mises_rmse_GPa": 0.32581575570620147,
+      "plastic_strain_rmse": 0.14729093841641414
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 22,
+      "time_ms": 11.000200271606445,
+      "displacement_rmse_mm": 21.89710707607881,
+      "von_mises_rmse_GPa": 0.32563232245070206,
+      "plastic_strain_rmse": 0.14906111810728684
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 23,
+      "time_ms": 11.500100135803223,
+      "displacement_rmse_mm": 23.283886741972108,
+      "von_mises_rmse_GPa": 0.3235094509253079,
+      "plastic_strain_rmse": 0.1500989769439657
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 24,
+      "time_ms": 12.000100135803223,
+      "displacement_rmse_mm": 24.737084827327894,
+      "von_mises_rmse_GPa": 0.3201518949597157,
+      "plastic_strain_rmse": 0.1507501583195838
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 25,
+      "time_ms": 12.500100135803223,
+      "displacement_rmse_mm": 26.261005245069505,
+      "von_mises_rmse_GPa": 0.31546036202600036,
+      "plastic_strain_rmse": 0.15109105407624768
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 26,
+      "time_ms": 13.000100135803223,
+      "displacement_rmse_mm": 27.86227232136638,
+      "von_mises_rmse_GPa": 0.2642647387152353,
+      "plastic_strain_rmse": 0.1512757903864412
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 27,
+      "time_ms": 13.500200271606445,
+      "displacement_rmse_mm": 29.535357551456755,
+      "von_mises_rmse_GPa": 0.20890937564904125,
+      "plastic_strain_rmse": 0.15146432053396416
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 28,
+      "time_ms": 14.000100135803223,
+      "displacement_rmse_mm": 31.257729328335298,
+      "von_mises_rmse_GPa": 0.2161008678016702,
+      "plastic_strain_rmse": 0.15165749568931206
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 29,
+      "time_ms": 14.5,
+      "displacement_rmse_mm": 33.02335728358444,
+      "von_mises_rmse_GPa": 0.21527758238455494,
+      "plastic_strain_rmse": 0.1518473077656758
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 30,
+      "time_ms": 15.000200271606445,
+      "displacement_rmse_mm": 34.80244846525214,
+      "von_mises_rmse_GPa": 0.20974856044154255,
+      "plastic_strain_rmse": 0.15203742819796084
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 31,
+      "time_ms": 15.500100135803223,
+      "displacement_rmse_mm": 36.58537898541389,
+      "von_mises_rmse_GPa": 0.2053511424874425,
+      "plastic_strain_rmse": 0.15222838934798286
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 32,
+      "time_ms": 16.0,
+      "displacement_rmse_mm": 38.36762766669775,
+      "von_mises_rmse_GPa": 0.20550761469971993,
+      "plastic_strain_rmse": 0.15242105141753828
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 33,
+      "time_ms": 16.500200271606445,
+      "displacement_rmse_mm": 40.14813476308803,
+      "von_mises_rmse_GPa": 0.20600834296472118,
+      "plastic_strain_rmse": 0.15261605650465646
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 34,
+      "time_ms": 17.000099182128906,
+      "displacement_rmse_mm": 41.92252054363606,
+      "von_mises_rmse_GPa": 0.2044942222629387,
+      "plastic_strain_rmse": 0.1528121245235981
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 35,
+      "time_ms": 17.5,
+      "displacement_rmse_mm": 43.68895187856536,
+      "von_mises_rmse_GPa": 0.20305113271254668,
+      "plastic_strain_rmse": 0.15300877845541025
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 36,
+      "time_ms": 18.000200271606445,
+      "displacement_rmse_mm": 45.44602494423394,
+      "von_mises_rmse_GPa": 0.20141610022552467,
+      "plastic_strain_rmse": 0.15320250346619416
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 37,
+      "time_ms": 18.500099182128906,
+      "displacement_rmse_mm": 47.18964991859544,
+      "von_mises_rmse_GPa": 0.20026620016267624,
+      "plastic_strain_rmse": 0.15338658084449427
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 38,
+      "time_ms": 19.0,
+      "displacement_rmse_mm": 48.91916827769731,
+      "von_mises_rmse_GPa": 0.20083861366021596,
+      "plastic_strain_rmse": 0.15356217286688129
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 39,
+      "time_ms": 19.500200271606445,
+      "displacement_rmse_mm": 50.635123957575,
+      "von_mises_rmse_GPa": 0.20019061809600244,
+      "plastic_strain_rmse": 0.15373192076991332
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 40,
+      "time_ms": 20.000099182128906,
+      "displacement_rmse_mm": 52.335173185666704,
+      "von_mises_rmse_GPa": 0.19842351837618188,
+      "plastic_strain_rmse": 0.15389965898521718
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 41,
+      "time_ms": 20.5,
+      "displacement_rmse_mm": 54.02057922210628,
+      "von_mises_rmse_GPa": 0.19868400376015646,
+      "plastic_strain_rmse": 0.15407140592011112
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 42,
+      "time_ms": 21.000200271606445,
+      "displacement_rmse_mm": 55.69439991737146,
+      "von_mises_rmse_GPa": 0.20015881178524633,
+      "plastic_strain_rmse": 0.15425150451058547
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 43,
+      "time_ms": 21.500099182128906,
+      "displacement_rmse_mm": 57.35707399991758,
+      "von_mises_rmse_GPa": 0.19959854805663402,
+      "plastic_strain_rmse": 0.15443981602398899
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 44,
+      "time_ms": 22.0,
+      "displacement_rmse_mm": 59.01074136946045,
+      "von_mises_rmse_GPa": 0.19891469142522278,
+      "plastic_strain_rmse": 0.15463613479498992
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 45,
+      "time_ms": 22.500200271606445,
+      "displacement_rmse_mm": 60.65703295768899,
+      "von_mises_rmse_GPa": 0.19805719771776925,
+      "plastic_strain_rmse": 0.15483994800979917
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 46,
+      "time_ms": 23.000099182128906,
+      "displacement_rmse_mm": 62.29434034492223,
+      "von_mises_rmse_GPa": 0.19759062600185293,
+      "plastic_strain_rmse": 0.15504847303484523
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 47,
+      "time_ms": 23.5,
+      "displacement_rmse_mm": 63.92398936535661,
+      "von_mises_rmse_GPa": 0.19927374336379966,
+      "plastic_strain_rmse": 0.15526099537739393
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 48,
+      "time_ms": 24.000200271606445,
+      "displacement_rmse_mm": 65.54794877980554,
+      "von_mises_rmse_GPa": 0.2010475725438442,
+      "plastic_strain_rmse": 0.15547891616175652
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0012",
+      "frame": 49,
+      "time_ms": 24.050199508666992,
+      "displacement_rmse_mm": 65.71077633684779,
+      "von_mises_rmse_GPa": 0.1995239347713089,
+      "plastic_strain_rmse": 0.15550204804784107
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 1,
+      "time_ms": 0.500423014163971,
+      "displacement_rmse_mm": 0.7182988670835445,
+      "von_mises_rmse_GPa": 0.2973200285747167,
+      "plastic_strain_rmse": 0.017987205549855334
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 2,
+      "time_ms": 1.0000699758529663,
+      "displacement_rmse_mm": 0.909073332621808,
+      "von_mises_rmse_GPa": 0.2283743045431615,
+      "plastic_strain_rmse": 0.033399780281022216
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 3,
+      "time_ms": 1.5003199577331543,
+      "displacement_rmse_mm": 1.3020245859138546,
+      "von_mises_rmse_GPa": 0.2536769901903049,
+      "plastic_strain_rmse": 0.047020766376608895
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 4,
+      "time_ms": 2.0001399517059326,
+      "displacement_rmse_mm": 1.8979023880113275,
+      "von_mises_rmse_GPa": 0.31176212513025764,
+      "plastic_strain_rmse": 0.053322346564919354
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 5,
+      "time_ms": 2.500269889831543,
+      "displacement_rmse_mm": 2.5261224422531767,
+      "von_mises_rmse_GPa": 0.3045600033213106,
+      "plastic_strain_rmse": 0.061620704504512916
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 6,
+      "time_ms": 3.0000600814819336,
+      "displacement_rmse_mm": 3.17381736213919,
+      "von_mises_rmse_GPa": 0.2903446321520239,
+      "plastic_strain_rmse": 0.06837036027412627
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 7,
+      "time_ms": 3.5001699924468994,
+      "displacement_rmse_mm": 3.8393438598031935,
+      "von_mises_rmse_GPa": 0.2849865002766981,
+      "plastic_strain_rmse": 0.0732666974056418
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 8,
+      "time_ms": 4.000209808349609,
+      "displacement_rmse_mm": 4.525075074749859,
+      "von_mises_rmse_GPa": 0.27997952520983743,
+      "plastic_strain_rmse": 0.076978541437025
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 9,
+      "time_ms": 4.500219821929932,
+      "displacement_rmse_mm": 5.233542269241918,
+      "von_mises_rmse_GPa": 0.27463439476729157,
+      "plastic_strain_rmse": 0.07986064255076361
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 10,
+      "time_ms": 5.000269889831543,
+      "displacement_rmse_mm": 5.973136028439659,
+      "von_mises_rmse_GPa": 0.28696605215397347,
+      "plastic_strain_rmse": 0.0822589326930948
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 11,
+      "time_ms": 5.500040054321289,
+      "displacement_rmse_mm": 6.768661047650716,
+      "von_mises_rmse_GPa": 0.30730778130969383,
+      "plastic_strain_rmse": 0.084981854473115
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 12,
+      "time_ms": 6.000140190124512,
+      "displacement_rmse_mm": 7.613116508071377,
+      "von_mises_rmse_GPa": 0.3182470850447895,
+      "plastic_strain_rmse": 0.08798554411796998
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 13,
+      "time_ms": 6.500140190124512,
+      "displacement_rmse_mm": 8.517297378773637,
+      "von_mises_rmse_GPa": 0.3172882985191701,
+      "plastic_strain_rmse": 0.09064968628676436
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 14,
+      "time_ms": 7.000219821929932,
+      "displacement_rmse_mm": 9.48072977960976,
+      "von_mises_rmse_GPa": 0.31548052962195494,
+      "plastic_strain_rmse": 0.09289014078029288
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 15,
+      "time_ms": 7.500160217285156,
+      "displacement_rmse_mm": 10.505348625467894,
+      "von_mises_rmse_GPa": 0.31469338447917716,
+      "plastic_strain_rmse": 0.09459778876670058
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 16,
+      "time_ms": 8.000100135803223,
+      "displacement_rmse_mm": 11.597065983323027,
+      "von_mises_rmse_GPa": 0.31282163176239997,
+      "plastic_strain_rmse": 0.09585818597732933
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 17,
+      "time_ms": 8.500049591064453,
+      "displacement_rmse_mm": 12.75982830648801,
+      "von_mises_rmse_GPa": 0.30881247199334366,
+      "plastic_strain_rmse": 0.09670685060734525
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 18,
+      "time_ms": 9.000009536743164,
+      "displacement_rmse_mm": 13.996964963964635,
+      "von_mises_rmse_GPa": 0.3049261494210476,
+      "plastic_strain_rmse": 0.09715182321228115
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 19,
+      "time_ms": 9.500040054321289,
+      "displacement_rmse_mm": 15.312650251930329,
+      "von_mises_rmse_GPa": 0.2700073612996896,
+      "plastic_strain_rmse": 0.0973300521098051
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 20,
+      "time_ms": 10.000100135803223,
+      "displacement_rmse_mm": 16.70019801445195,
+      "von_mises_rmse_GPa": 0.2022237841349399,
+      "plastic_strain_rmse": 0.09750537551865428
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 21,
+      "time_ms": 10.5,
+      "displacement_rmse_mm": 18.130587641614962,
+      "von_mises_rmse_GPa": 0.1956576335163136,
+      "plastic_strain_rmse": 0.09768629622562208
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 22,
+      "time_ms": 11.000300407409668,
+      "displacement_rmse_mm": 19.583038681348942,
+      "von_mises_rmse_GPa": 0.19384390428836987,
+      "plastic_strain_rmse": 0.0978689620675251
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 23,
+      "time_ms": 11.500200271606445,
+      "displacement_rmse_mm": 21.041884564637016,
+      "von_mises_rmse_GPa": 0.19169105859870372,
+      "plastic_strain_rmse": 0.0980564915337407
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 24,
+      "time_ms": 12.000100135803223,
+      "displacement_rmse_mm": 22.507262155654576,
+      "von_mises_rmse_GPa": 0.1891562086947343,
+      "plastic_strain_rmse": 0.09824895063448603
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 25,
+      "time_ms": 12.5,
+      "displacement_rmse_mm": 23.97649725613435,
+      "von_mises_rmse_GPa": 0.18803078017454586,
+      "plastic_strain_rmse": 0.09844588825766715
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 26,
+      "time_ms": 13.000300407409668,
+      "displacement_rmse_mm": 25.448152673881726,
+      "von_mises_rmse_GPa": 0.18598456888102446,
+      "plastic_strain_rmse": 0.09864729058056888
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 27,
+      "time_ms": 13.500200271606445,
+      "displacement_rmse_mm": 26.918823652379714,
+      "von_mises_rmse_GPa": 0.18468739015235427,
+      "plastic_strain_rmse": 0.09885224454372638
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 28,
+      "time_ms": 14.000100135803223,
+      "displacement_rmse_mm": 28.38670630421016,
+      "von_mises_rmse_GPa": 0.18370893436808136,
+      "plastic_strain_rmse": 0.09906009033873375
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 29,
+      "time_ms": 14.500300407409668,
+      "displacement_rmse_mm": 29.849744402265326,
+      "von_mises_rmse_GPa": 0.18262741813570627,
+      "plastic_strain_rmse": 0.09927032793022425
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 30,
+      "time_ms": 15.000200271606445,
+      "displacement_rmse_mm": 31.30421097373209,
+      "von_mises_rmse_GPa": 0.1815539378006132,
+      "plastic_strain_rmse": 0.09948263753777926
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 31,
+      "time_ms": 15.500100135803223,
+      "displacement_rmse_mm": 32.74804987959708,
+      "von_mises_rmse_GPa": 0.18102147361942855,
+      "plastic_strain_rmse": 0.09969763355364165
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 32,
+      "time_ms": 16.0,
+      "displacement_rmse_mm": 34.17804158376921,
+      "von_mises_rmse_GPa": 0.18049372136420122,
+      "plastic_strain_rmse": 0.09991614530242769
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 33,
+      "time_ms": 16.50029945373535,
+      "displacement_rmse_mm": 35.59392224224957,
+      "von_mises_rmse_GPa": 0.18015957232864585,
+      "plastic_strain_rmse": 0.10013911805656413
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 34,
+      "time_ms": 17.000200271606445,
+      "displacement_rmse_mm": 36.99231430187394,
+      "von_mises_rmse_GPa": 0.17991210202144556,
+      "plastic_strain_rmse": 0.10036593405036437
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 35,
+      "time_ms": 17.500099182128906,
+      "displacement_rmse_mm": 38.37330269673343,
+      "von_mises_rmse_GPa": 0.1804180345956003,
+      "plastic_strain_rmse": 0.10059726359512262
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 36,
+      "time_ms": 18.00029945373535,
+      "displacement_rmse_mm": 39.73767099526853,
+      "von_mises_rmse_GPa": 0.18065662547627195,
+      "plastic_strain_rmse": 0.10083111660466874
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 37,
+      "time_ms": 18.500200271606445,
+      "displacement_rmse_mm": 41.0843476984205,
+      "von_mises_rmse_GPa": 0.18042946073481012,
+      "plastic_strain_rmse": 0.1010614551540401
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 38,
+      "time_ms": 19.000099182128906,
+      "displacement_rmse_mm": 42.414080317150095,
+      "von_mises_rmse_GPa": 0.18204769784447072,
+      "plastic_strain_rmse": 0.10128497150824824
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 39,
+      "time_ms": 19.5,
+      "displacement_rmse_mm": 43.72775636875376,
+      "von_mises_rmse_GPa": 0.18154252681975014,
+      "plastic_strain_rmse": 0.10150347899498459
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 40,
+      "time_ms": 20.00029945373535,
+      "displacement_rmse_mm": 45.028156082941315,
+      "von_mises_rmse_GPa": 0.1826388336776499,
+      "plastic_strain_rmse": 0.1017211746469587
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 41,
+      "time_ms": 20.500200271606445,
+      "displacement_rmse_mm": 46.31385815559647,
+      "von_mises_rmse_GPa": 0.18388665010629607,
+      "plastic_strain_rmse": 0.10194219496911162
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 42,
+      "time_ms": 21.000099182128906,
+      "displacement_rmse_mm": 47.58607914673247,
+      "von_mises_rmse_GPa": 0.18358198948771987,
+      "plastic_strain_rmse": 0.10217080238134715
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 43,
+      "time_ms": 21.50029945373535,
+      "displacement_rmse_mm": 48.84704943760244,
+      "von_mises_rmse_GPa": 0.18625648434885853,
+      "plastic_strain_rmse": 0.10240761970036011
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 44,
+      "time_ms": 22.000200271606445,
+      "displacement_rmse_mm": 50.09591957796115,
+      "von_mises_rmse_GPa": 0.18663674739237038,
+      "plastic_strain_rmse": 0.10265201211470548
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 45,
+      "time_ms": 22.500099182128906,
+      "displacement_rmse_mm": 51.333691825959455,
+      "von_mises_rmse_GPa": 0.18712477138928438,
+      "plastic_strain_rmse": 0.102903660201592
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 46,
+      "time_ms": 23.00029945373535,
+      "displacement_rmse_mm": 52.56323710427762,
+      "von_mises_rmse_GPa": 0.1898683663833986,
+      "plastic_strain_rmse": 0.10316192904908571
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 47,
+      "time_ms": 23.500200271606445,
+      "displacement_rmse_mm": 53.78398019546628,
+      "von_mises_rmse_GPa": 0.1898830354294766,
+      "plastic_strain_rmse": 0.1034264700612559
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 48,
+      "time_ms": 24.000099182128906,
+      "displacement_rmse_mm": 54.997048223662915,
+      "von_mises_rmse_GPa": 0.1917258538761215,
+      "plastic_strain_rmse": 0.10369935082332092
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0013",
+      "frame": 49,
+      "time_ms": 24.05030059814453,
+      "displacement_rmse_mm": 55.11887728112599,
+      "von_mises_rmse_GPa": 0.19230475769546607,
+      "plastic_strain_rmse": 0.10372840694509756
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 1,
+      "time_ms": 0.5004280209541321,
+      "displacement_rmse_mm": 0.7760803393402013,
+      "von_mises_rmse_GPa": 0.32353388121385346,
+      "plastic_strain_rmse": 0.021997851571279353
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 2,
+      "time_ms": 1.0001599788665771,
+      "displacement_rmse_mm": 1.0811110645364437,
+      "von_mises_rmse_GPa": 0.2650794095662741,
+      "plastic_strain_rmse": 0.03842717453887643
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 3,
+      "time_ms": 1.5000799894332886,
+      "displacement_rmse_mm": 1.72811615723534,
+      "von_mises_rmse_GPa": 0.31535684448320783,
+      "plastic_strain_rmse": 0.050995767930602634
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 4,
+      "time_ms": 2.0002501010894775,
+      "displacement_rmse_mm": 2.4802667800951066,
+      "von_mises_rmse_GPa": 0.29307431759931185,
+      "plastic_strain_rmse": 0.06200386403667696
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 5,
+      "time_ms": 2.500339984893799,
+      "displacement_rmse_mm": 3.227408689545851,
+      "von_mises_rmse_GPa": 0.2843367117572828,
+      "plastic_strain_rmse": 0.0702637136805551
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 6,
+      "time_ms": 3.0002501010894775,
+      "displacement_rmse_mm": 3.970684411978412,
+      "von_mises_rmse_GPa": 0.28575254331105265,
+      "plastic_strain_rmse": 0.0756330825292215
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 7,
+      "time_ms": 3.5001800060272217,
+      "displacement_rmse_mm": 4.731385892466805,
+      "von_mises_rmse_GPa": 0.309683025375447,
+      "plastic_strain_rmse": 0.07929540469137529
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 8,
+      "time_ms": 4.0002899169921875,
+      "displacement_rmse_mm": 5.532260087278499,
+      "von_mises_rmse_GPa": 0.3227805435658885,
+      "plastic_strain_rmse": 0.08438268947762857
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 9,
+      "time_ms": 4.500219821929932,
+      "displacement_rmse_mm": 6.412693480841918,
+      "von_mises_rmse_GPa": 0.3293912086830071,
+      "plastic_strain_rmse": 0.08931476309202098
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 10,
+      "time_ms": 5.000100135803223,
+      "displacement_rmse_mm": 7.322114025476389,
+      "von_mises_rmse_GPa": 0.331911686554153,
+      "plastic_strain_rmse": 0.09339834024240941
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 11,
+      "time_ms": 5.500239849090576,
+      "displacement_rmse_mm": 8.24850538398874,
+      "von_mises_rmse_GPa": 0.3269912233527196,
+      "plastic_strain_rmse": 0.09642487462689424
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 12,
+      "time_ms": 6.000309944152832,
+      "displacement_rmse_mm": 9.19450736035009,
+      "von_mises_rmse_GPa": 0.32891794960503173,
+      "plastic_strain_rmse": 0.09878244548135867
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 13,
+      "time_ms": 6.500060081481934,
+      "displacement_rmse_mm": 10.166150415283804,
+      "von_mises_rmse_GPa": 0.3276169672833608,
+      "plastic_strain_rmse": 0.10127984285921313
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 14,
+      "time_ms": 7.000279903411865,
+      "displacement_rmse_mm": 11.16662437072263,
+      "von_mises_rmse_GPa": 0.32312221986580325,
+      "plastic_strain_rmse": 0.10377210864903802
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 15,
+      "time_ms": 7.500269889831543,
+      "displacement_rmse_mm": 12.196108348701015,
+      "von_mises_rmse_GPa": 0.3171781267229224,
+      "plastic_strain_rmse": 0.10617265969961691
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 16,
+      "time_ms": 8.000309944152832,
+      "displacement_rmse_mm": 13.256300087458973,
+      "von_mises_rmse_GPa": 0.31129330082127427,
+      "plastic_strain_rmse": 0.10841090351102584
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 17,
+      "time_ms": 8.500029563903809,
+      "displacement_rmse_mm": 14.347137274203943,
+      "von_mises_rmse_GPa": 0.3067648217154021,
+      "plastic_strain_rmse": 0.11043357006714435
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 18,
+      "time_ms": 9.00022029876709,
+      "displacement_rmse_mm": 15.471898387594132,
+      "von_mises_rmse_GPa": 0.30284873415272484,
+      "plastic_strain_rmse": 0.11226007071259159
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 19,
+      "time_ms": 9.500140190124512,
+      "displacement_rmse_mm": 16.630572529748065,
+      "von_mises_rmse_GPa": 0.2978404065708368,
+      "plastic_strain_rmse": 0.11394207858103081
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 20,
+      "time_ms": 10.000100135803223,
+      "displacement_rmse_mm": 17.824494676865847,
+      "von_mises_rmse_GPa": 0.2936419305046609,
+      "plastic_strain_rmse": 0.11562532841012316
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 21,
+      "time_ms": 10.500100135803223,
+      "displacement_rmse_mm": 19.060228010143874,
+      "von_mises_rmse_GPa": 0.29296264869867233,
+      "plastic_strain_rmse": 0.11759844749612255
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 22,
+      "time_ms": 11.000200271606445,
+      "displacement_rmse_mm": 20.344149912575308,
+      "von_mises_rmse_GPa": 0.2927840229811603,
+      "plastic_strain_rmse": 0.11920326206712185
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 23,
+      "time_ms": 11.500100135803223,
+      "displacement_rmse_mm": 21.680147051297425,
+      "von_mises_rmse_GPa": 0.2925059118084806,
+      "plastic_strain_rmse": 0.12032474247213652
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 24,
+      "time_ms": 12.000100135803223,
+      "displacement_rmse_mm": 23.072689535747504,
+      "von_mises_rmse_GPa": 0.2908728183602778,
+      "plastic_strain_rmse": 0.12109355570062676
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 25,
+      "time_ms": 12.500100135803223,
+      "displacement_rmse_mm": 24.52532527127758,
+      "von_mises_rmse_GPa": 0.28565656910285175,
+      "plastic_strain_rmse": 0.12147894670401604
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 26,
+      "time_ms": 13.000200271606445,
+      "displacement_rmse_mm": 26.041136781461148,
+      "von_mises_rmse_GPa": 0.24129573937680607,
+      "plastic_strain_rmse": 0.12172228672866259
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 27,
+      "time_ms": 13.500100135803223,
+      "displacement_rmse_mm": 27.609529666448807,
+      "von_mises_rmse_GPa": 0.20477998867566652,
+      "plastic_strain_rmse": 0.1219695446798594
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 28,
+      "time_ms": 14.000200271606445,
+      "displacement_rmse_mm": 29.20937833388345,
+      "von_mises_rmse_GPa": 0.21518190042287708,
+      "plastic_strain_rmse": 0.1222223713959443
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 29,
+      "time_ms": 14.500200271606445,
+      "displacement_rmse_mm": 30.842126658022163,
+      "von_mises_rmse_GPa": 0.20820901982906548,
+      "plastic_strain_rmse": 0.12247428522365757
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 30,
+      "time_ms": 15.000200271606445,
+      "displacement_rmse_mm": 32.47494122074381,
+      "von_mises_rmse_GPa": 0.21087322324231747,
+      "plastic_strain_rmse": 0.12272745175115377
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 31,
+      "time_ms": 15.500300407409668,
+      "displacement_rmse_mm": 34.110274135613345,
+      "von_mises_rmse_GPa": 0.2048786869547389,
+      "plastic_strain_rmse": 0.12298243878743159
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 32,
+      "time_ms": 16.0,
+      "displacement_rmse_mm": 35.73806241427963,
+      "von_mises_rmse_GPa": 0.20564437608881603,
+      "plastic_strain_rmse": 0.12324052727958384
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 33,
+      "time_ms": 16.5,
+      "displacement_rmse_mm": 37.360725807324386,
+      "von_mises_rmse_GPa": 0.2032077551321593,
+      "plastic_strain_rmse": 0.12350256722375995
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 34,
+      "time_ms": 17.0,
+      "displacement_rmse_mm": 38.9725985405452,
+      "von_mises_rmse_GPa": 0.2043125703807732,
+      "plastic_strain_rmse": 0.12376845084970636
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 35,
+      "time_ms": 17.5,
+      "displacement_rmse_mm": 40.574545533950385,
+      "von_mises_rmse_GPa": 0.20094046278813216,
+      "plastic_strain_rmse": 0.12403827861924106
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 36,
+      "time_ms": 18.0,
+      "displacement_rmse_mm": 42.16286183695135,
+      "von_mises_rmse_GPa": 0.20003875558484757,
+      "plastic_strain_rmse": 0.1243098988635581
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 37,
+      "time_ms": 18.5,
+      "displacement_rmse_mm": 43.7363761567743,
+      "von_mises_rmse_GPa": 0.20219353544007843,
+      "plastic_strain_rmse": 0.12457740280527521
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 38,
+      "time_ms": 19.0,
+      "displacement_rmse_mm": 45.29660864700592,
+      "von_mises_rmse_GPa": 0.19733834217794474,
+      "plastic_strain_rmse": 0.12483682502751281
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 39,
+      "time_ms": 19.5,
+      "displacement_rmse_mm": 46.83986629126972,
+      "von_mises_rmse_GPa": 0.19910206708008168,
+      "plastic_strain_rmse": 0.12508959789281177
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 40,
+      "time_ms": 20.0,
+      "displacement_rmse_mm": 48.36927526355138,
+      "von_mises_rmse_GPa": 0.19781364253455455,
+      "plastic_strain_rmse": 0.12533948893934066
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 41,
+      "time_ms": 20.5,
+      "displacement_rmse_mm": 49.88399037256168,
+      "von_mises_rmse_GPa": 0.19919739424900584,
+      "plastic_strain_rmse": 0.12559253001074466
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 42,
+      "time_ms": 21.000099182128906,
+      "displacement_rmse_mm": 51.38736793046484,
+      "von_mises_rmse_GPa": 0.19642945463976083,
+      "plastic_strain_rmse": 0.12585369555339126
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 43,
+      "time_ms": 21.500099182128906,
+      "displacement_rmse_mm": 52.87769597290768,
+      "von_mises_rmse_GPa": 0.1990775070505743,
+      "plastic_strain_rmse": 0.12612429797861432
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 44,
+      "time_ms": 22.000099182128906,
+      "displacement_rmse_mm": 54.358555964823736,
+      "von_mises_rmse_GPa": 0.19900787527656852,
+      "plastic_strain_rmse": 0.12640484474615624
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 45,
+      "time_ms": 22.500099182128906,
+      "displacement_rmse_mm": 55.83166864816742,
+      "von_mises_rmse_GPa": 0.19628572174284206,
+      "plastic_strain_rmse": 0.12669330484156036
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 46,
+      "time_ms": 23.000099182128906,
+      "displacement_rmse_mm": 57.29534011679454,
+      "von_mises_rmse_GPa": 0.19925999989260534,
+      "plastic_strain_rmse": 0.126987754163192
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 47,
+      "time_ms": 23.500099182128906,
+      "displacement_rmse_mm": 58.752867400615784,
+      "von_mises_rmse_GPa": 0.19696382865323284,
+      "plastic_strain_rmse": 0.1272883444417414
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 48,
+      "time_ms": 24.000099182128906,
+      "displacement_rmse_mm": 60.20239375243257,
+      "von_mises_rmse_GPa": 0.1994473869734509,
+      "plastic_strain_rmse": 0.12759712033877815
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "run_id": "E01_0014",
+      "frame": 49,
+      "time_ms": 24.050100326538086,
+      "displacement_rmse_mm": 60.34738450123123,
+      "von_mises_rmse_GPa": 0.20052797773796585,
+      "plastic_strain_rmse": 0.1276296863179486
+    }
+  ],
+  "per_part": [
+    {
+      "example": "E01_square_tube_axial",
+      "part_id": 1,
+      "displacement_rmse_mm": 11.736203783301715,
+      "von_mises_rmse_GPa": 0.2941852798057722,
+      "plastic_strain_rmse": 0.1321998310894049
+    },
+    {
+      "example": "E01_square_tube_axial",
+      "part_id": 2,
+      "displacement_rmse_mm": 62.91029539679062,
+      "von_mises_rmse_GPa": 0.05747437939293008,
+      "plastic_strain_rmse": 0.016438134325368288
+    }
+  ]
+}

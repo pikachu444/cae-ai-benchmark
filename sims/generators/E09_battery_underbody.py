@@ -47,9 +47,11 @@ def generate(params, out_dir):
     model = Model("E09_battery_underbody", p)
     case, module, rail = p["case_thickness"], 2.5, 1.5
     model.part(1, "pack_case", case)
-    tray = _box(model, 1, range(-75, 76, 5), range(-50, 51, 5), range(-55, 1, 5),
+    # One extra 5 mm row keeps the shifted cross members inside the rim.
+    rim = -60
+    tray = _box(model, 1, range(-75, 76, 5), range(-50, 51, 5), range(rim, 1, 5),
                 tray=True)
-    model.fixed.extend(nid for (_, _, z), nid in tray.items() if z == -55)
+    model.fixed.extend(nid for (_, _, z), nid in tray.items() if z == rim)
     radius = 25.0
     model.sphere(2, p["impact_x"], radius + (1 + case)/2 + 0.25, radius)
 
@@ -60,7 +62,7 @@ def generate(params, out_dir):
     far = 75 - offset - 0.3
     # Provide room for a local dent before the floor engages the stiff
     # inter-module seam, keeping the cross members inside the tray rim.
-    face = -offset - 8
+    face = -offset - 12.0  # clear floor-to-module distance after both shell offsets
     modules = {}
     for pid, side, name in ((3, -1, "module_left"), (4, 1, "module_right")):
         model.part(pid, name, module)

@@ -125,10 +125,6 @@ def check_output(deck, meta, runner_error=""):
     if "bottoming_out" in row:
         meta.update(bottoming_out=row["bottoming_out"], max_travel_mm=row["max_travel_mm"])
         deck.with_suffix(".json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
-    if deck.stem.startswith("E02") and "max_travel_mm" in row:
-        if row["max_travel_mm"] >= 200 or row["final_vz_m_s"] <= -0.2:
-            errors.append(f"E02 wall travel {row['max_travel_mm']:.2f} mm, "
-                          f"final VZ {row['final_vz_m_s']:.3f} m/s")
     row["reason"] = "; ".join(filter(None, errors))
     row["passed"] = not row["reason"]
     if not row["passed"]:

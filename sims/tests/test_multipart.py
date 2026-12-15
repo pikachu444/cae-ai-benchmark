@@ -1,5 +1,6 @@
 """Verify the actual multipart pilot keywords without launching OpenCourant."""
 
+import json
 import tempfile
 import unittest
 from itertools import combinations
@@ -18,6 +19,16 @@ def sets(blocks):
 
 
 class TestMultipart(unittest.TestCase):
+    def test_e09_ood_gauges_and_clearance_extremes(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            for gauge in (1.14, 1.86):
+                for gap in (0.15, 0.45):
+                    with self.subTest(gauge=gauge, gap=gap):
+                        deck = pilot.EXAMPLES["E09"].generate(
+                            dict(case_thickness=gauge, module_gap=gap, ood=True), folder)
+                        meta = json.loads(deck.with_suffix(".json").read_text())
+                        self.check_deck("E09", "mid", read_cards(deck), meta)
+
     def test_pilot_decks(self):
         (ROOT / "logs").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=ROOT / "logs") as folder, \
@@ -207,6 +218,11 @@ class TestMultipart(unittest.TestCase):
         if code == "E09":
             self.assertAlmostEqual(parts[1]["thickness"], p["case_thickness"])
             self.assertAlmostEqual(tool[:, 0].mean(), p["impact_x"])
+            self.assertEqual(outer[:, 2].min(), -60)
+            for i in (3, 4):
+                separation = outer[:, 2].max() - points[i][:, 2].max()
+                self.assertAlmostEqual(separation - (p["case_thickness"] + parts[i]["thickness"])/2,
+                                       12.0)
             gap = points[4][:, 0].min() - points[3][:, 0].max()
             self.assertAlmostEqual(gap - (parts[3]["thickness"] + parts[4]["thickness"]) / 2,
                                    p["module_gap"])
