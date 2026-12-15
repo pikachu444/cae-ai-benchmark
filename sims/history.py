@@ -5,9 +5,9 @@ from math import isclose
 import re
 
 if __package__:
-    from .qc import read_history
+    from .qc import impactor_motion, read_history
 else:
-    from qc import read_history
+    from qc import impactor_motion, read_history
 
 
 def check_joints(starter, connectors):
@@ -30,6 +30,15 @@ def check_joints(starter, connectors):
     if expected.keys() - found:
         raise ValueError(f"Missing Starter welds {sorted(expected.keys() - found)}")
     return len(found)
+
+
+def animation_time(path):
+    # anim_to_vtk emits FIELD FieldData, then TIME and its value.
+    with path.open(encoding="latin-1") as frame:
+        header = [frame.readline().strip() for _ in range(7)]
+    if not header[5].startswith("TIME "):
+        raise ValueError(f"Unexpected animation time in {path.name}")
+    return float(header[6])
 
 
 def check_mapping(deck, meta):
@@ -69,10 +78,7 @@ def check_mapping(deck, meta):
     n = int(meta["params"]["end_time"] / period) + 1
     for i in range(n):
         path = deck.with_name(f"{deck.stem}A{i+1:03d}.vtk")
-        with path.open(encoding="latin-1") as frame:
-            # anim_to_vtk emits FIELD FieldData, then TIME and its value.
-            header = [frame.readline().strip() for _ in range(7)]
-        if not header[5].startswith("TIME ") or abs(float(header[6]) - i*period) > 0.005:
+        if not isclose(animation_time(path), i*period, abs_tol=0.005):
             raise ValueError(f"Unexpected animation time in {path.name}")
     return {"verified_welds": verified}
 
@@ -85,26 +91,9 @@ def export_history(deck, meta):
     node supplies velocity if the rigid part's mass is on its independent node.
     """
     rows = read_history(deck.with_name(deck.stem + "T01.csv"))
-    p, dt = meta["params"], meta["history_ms"]
-    if len(rows) < 2 or rows[0]["time"] != 0 or rows[-1]["time"] < p["end_time"]-dt-0.005:
-        raise ValueError("Missing or truncated impact history")
-    if any(abs(b["time"] - a["time"] - dt) > 0.005 for a, b in zip(rows, rows[1:])):
-        raise ValueError(f"Unexpected time-history spacing, expected {dt} ms")
-    first = rows[0]
-    mass = p["mass"]
-    if (isclose(first.get("impactor MASS", 0), mass, rel_tol=0.001)
-            and isclose(first.get("impactor ZMOM", 0), -mass*p["velocity"], rel_tol=0.001)):
-        mass = first["impactor MASS"]
-        momentum = [row["impactor ZMOM"] for row in rows]
-        source = "part momentum"
-    else:
-        vz = [k for k, v in first.items() if k.upper().endswith(" VZ")
-              and isclose(v, -p["velocity"], rel_tol=0.001)]
-        if len(vz) != 1:
-            raise ValueError("No unique impactor velocity matching initial conditions")
-        momentum = [row[vz[0]] * mass for row in rows]
-        source = vz[0]
-    initial_ke = first["KINETIC ENERGY"]
+    p = meta["params"]
+    mass, momentum, source = impactor_motion(rows, meta)
+    initial_ke = rows[0]["KINETIC ENERGY"]
     if not isclose(initial_ke, 0.5*mass*p["velocity"]**2, rel_tol=0.002):
         raise ValueError("Initial kinetic energy does not match guided impactor")
     force, speed = [0.0], [m / mass for m in momentum]

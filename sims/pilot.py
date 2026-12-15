@@ -19,11 +19,11 @@ import psutil
 if __package__:
     from .generators import EXAMPLES, pilot_id
     from .history import check_mapping, export_history
-    from .qc import evaluate, log_failure
+    from .qc import WINDOW_FIELDS, evaluate, log_failure
 else:
     from generators import EXAMPLES, pilot_id
     from history import check_mapping, export_history
-    from qc import evaluate, log_failure
+    from qc import WINDOW_FIELDS, evaluate, log_failure
 
 
 SIMS = Path(__file__).resolve().parent
@@ -35,7 +35,7 @@ FIELDS = (
     "passed", "reason", "initial_ke_J", "final_ie_J", "final_ke_J", "peak_force_kN",
     "max_vz_m_s", "final_vz_m_s", "velocity_source",
     "bottoming_out", "max_travel_mm", "parts", "welds", "verified_welds",
-    "min_contact_J", "max_contact_J", "final_contact_J", "tags",
+    "min_contact_J", "max_contact_J", "final_contact_J", "tags", *WINDOW_FIELDS,
 )
 
 
@@ -104,6 +104,8 @@ def run(case_data, generate_only=False):
         timing_path.write_text(json.dumps(times) + "\n", encoding="utf-8")
     row.update(times)
     row.update(check_output(deck, meta, times.get("error", "")))
+    if row["truncated_at_stop"]:
+        row["tags"] = (row["tags"] + " truncated_at_stop").strip()
     if not existing:
         log_failure(folder.parent.parent, deck.stem, row)
     return row
@@ -112,7 +114,7 @@ def run(case_data, generate_only=False):
 def check_output(deck, meta, runner_error=""):
     """Apply identical numerical, deck-mapping and history checks to pilots and batch rows."""
     folder = deck.parent
-    row = evaluate(folder)
+    row = evaluate(folder, meta)
     errors = [row["reason"], runner_error]
     if row["termination"] == "normal":
         for analyze in (check_mapping, export_history):
@@ -129,6 +131,8 @@ def check_output(deck, meta, runner_error=""):
                           f"final VZ {row['final_vz_m_s']:.3f} m/s")
     row["reason"] = "; ".join(filter(None, errors))
     row["passed"] = not row["reason"]
+    if not row["passed"]:
+        row["truncated_at_stop"] = False
     return row
 
 

@@ -2,7 +2,8 @@
 
 The default order alternates examples. --order plan follows CSV order. --limit
 counts selected rows including skips. --reindex only rebuilds data/index.csv.
-Verified stores are the durable record. Interrupted, unmarked runs start fresh.
+Verified stores take priority. Retry failures only after a QC rule change.
+Interrupted runs without a terminal record start fresh.
 """
 
 import argparse
@@ -34,7 +35,8 @@ else:
 
 SIMS = Path(__file__).resolve().parent
 DATA = SIMS.parent / "data"
-GATES = ("termination", "hg_ratio", "part_he_ratio", "energy_error", "dt_drop", "negative_volume")
+GATES = ("termination", "hg_ratio", "part_he_ratio", "energy_error", "dt_drop", "negative_volume",
+         *qc.WINDOW_FIELDS)
 INDEX = ("run_id", "example", "split", "tags", "params", "nodes", "elements", "wall_time_s", *GATES)
 PROGRESS = ("timestamp", "run_id", "example", "split", "status", "solver_s", "total_s",
             "qc", "zarr_MB", "disk_free_GB")
@@ -85,6 +87,26 @@ def read_plan(examples=None, order="interleave", limit=None):
         rounds = zip_longest(*(groups[key] for key in keys))
         runs = [run for group in rounds for run in group if run is not None]
     return runs[:limit]
+
+
+def current_failures(runs):
+    """Snapshot the latest failure per row before workers can append to these logs."""
+    versions = {}
+    for example in {run.example for run in runs}:
+        path = SIMS / example / "failed.csv"
+        if path.is_file():
+            with path.open(encoding="utf-8", newline="") as source:
+                for row in csv.DictReader(source):
+                    versions[example, row["run_id"]] = row.get("rule_version")
+    return {key for key, version in versions.items() if version == qc.RULE_VERSION}
+
+
+def skip_reason(run, failures):
+    if run.marker.is_file():
+        return "verified"
+    if (run.example, run.run_id) in failures:
+        return f"failed under QC rule {qc.RULE_VERSION}"
+    return ""
 
 
 def free_disk():
@@ -177,18 +199,19 @@ def convert_verified(run, result):
     return proof
 
 
-def process(run, min_free):
+def process(run, min_free, failures=None):
     start = time.monotonic()
     stats = dict(run_id=run.run_id, example=run.example, split=run.split, solver_s=0.0, zarr_MB=0)
     result = {}
-    if run.marker.is_file():
-        stats["status"] = "skipped"
-        # A restart can occur between marker publication and animation cleanup.
-        clean_animations(run)
-        stats["qc"] = "verified"
-        marker = run.marker.read_text(encoding="utf-8").strip()
-        if marker.startswith("{"):
-            stats["zarr_MB"] = json.loads(marker).get("zarr_MB", 0)
+    reason = skip_reason(run, current_failures([run]) if failures is None else failures)
+    if reason:
+        stats.update(status="skipped", qc=reason)
+        if reason == "verified":
+            # A restart can occur between marker publication and animation cleanup.
+            clean_animations(run)
+            marker = run.marker.read_text(encoding="utf-8").strip()
+            if marker.startswith("{"):
+                stats["zarr_MB"] = json.loads(marker).get("zarr_MB", 0)
     else:
         try:
             remove_partial(run.store)
@@ -209,6 +232,7 @@ def process(run, min_free):
         else:
             clean_animations(run)
         if stats["status"] == "failed":
+            result.setdefault("rule_version", qc.RULE_VERSION)
             qc.log_failure(run.folder.parent.parent, run.run_id, result)
         stats["qc"] = json.dumps({key: result[key] for key in (*GATES, "reason", "frames", "max_abs_diff")
                                   if key in result}, separators=(",", ":"))
@@ -226,7 +250,10 @@ def index_row(store):
     wall_time = params.pop("wall_time_s")
     for key in ("solver", "version"):
         params.pop(key, None)
-    return {**attrs, **attrs["qc"], "params": json.dumps(params, sort_keys=True),
+    # Only promote numerical diagnostics. The store's top-level tags also
+    # include plan and geometry flags that are independent of the QC rule.
+    gates = {key: attrs["qc"].get(key) for key in GATES}
+    return {**attrs, **gates, "params": json.dumps(params, sort_keys=True),
             "wall_time_s": wall_time}
 
 
@@ -258,7 +285,8 @@ def execute(runs, jobs, min_free):
         for row in csv.DictReader(source):
             if row["passed"] == "True" and row.get("tags") != "e10_lowmass":
                 baseline[row["example"]].append(float(row["total_s"]))
-    remaining = Counter(r.example for r in runs if not r.marker.is_file())
+    failures = current_failures(runs)
+    remaining = Counter(r.example for r in runs if not skip_reason(r, failures))
 
     def eta():
         seconds = sum(n * mean(observed[k] or baseline[k]) for k, n in remaining.items() if n)
@@ -273,7 +301,7 @@ def execute(runs, jobs, min_free):
         active = {}
         while True:
             while len(active) < jobs and (run := next(queue, None)) is not None:
-                active[pool.submit(process, run, min_free)] = run
+                active[pool.submit(process, run, min_free, failures)] = run
             if not active:
                 break
             done, _ = wait(active, timeout=60, return_when=FIRST_COMPLETED)
@@ -314,8 +342,11 @@ def main(argv=None):
         parser.error("--limit must be non-negative")
     runs = read_plan(args.examples, args.order, args.limit)
     if args.dry_run:
+        failures = current_failures(runs)
         for run in runs:
-            print("skip" if run.marker.is_file() else "run", run.run_id, run.example, run.split)
+            reason = skip_reason(run, failures)
+            action = "skip" if reason else "run"
+            print(f"{action} {run.run_id} {run.example} {run.split} {reason}".rstrip())
         print(f"{len(runs)} rows, no changes")
         return 0
     min_free = float(os.environ.get("CRASH_MIN_FREE_GB", "1.0"))

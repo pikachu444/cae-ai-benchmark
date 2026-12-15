@@ -83,6 +83,50 @@ class TestZarr(unittest.TestCase):
         np.testing.assert_allclose(root["fields/von_mises"][2], [2, np.sqrt(3), 0])
         np.testing.assert_array_equal(root["history/impactor_velocity"][:], [-4, -2, 0])
 
+    def test_native_energy_failure_only_removes_late_samples(self):
+        self.meta["params"].update(end_time=1.0, mass=1, velocity=4)
+        self.meta["animation_ms"] = .5
+        (self.run_dir / "example.json").write_text(json.dumps(self.meta))
+        for i in range(3):
+            (self.run_dir / f"exampleA{i+1:03d}.vtk").write_text(animation(i * 10))
+        engine = self.run_dir / "example_0001.out"
+        engine.write_text("0 0 .001 SHELL 1 0%\n100 .8 .001 SHELL 1 9%\nNORMAL TERMINATION\n")
+        # Zero at .20 ms, cutoff at .70. Valid part momentum takes priority
+        # over a second node that does not reverse.
+        native = "time,impactor MASS,impactor ZMOM,node 4 VZ,INTERNAL ENERGY,KINETIC ENERGY," \
+                 "ROTATION ENERGY,EXTERNAL WORK,HOURGLASS ENERGY,TIME STEP,\n"
+        history = "time_ms,impactor_force_z_kN,impactor_velocity_z_m_s,internal_J,kinetic_J,hourglass_J\n"
+        for i in range(21):
+            vz = min(i - 4, 1)
+            ke = .5 * vz**2
+            native += f"{i/20},1,{vz},-4,{8-ke},{ke},0,0,0,.001\n"
+            history += f"{i/20},0,{vz},{8-ke},{ke},0\n"
+        (self.run_dir / "exampleT01.csv").write_text(native)
+        (self.run_dir / "history.csv").write_text(history)
+        convert(self.run_dir, self.path, tags="contact_study")
+        self.assertEqual(verify(self.run_dir, self.path)["frames"], 2)
+        root = zarr.open_group(self.path, mode="r+")
+        self.assertEqual(root.attrs["tags"], "contact_study truncated_at_stop")
+        self.assertAlmostEqual(root.attrs["qc"]["qc_window_end"], .7)
+        self.assertEqual(root["params"].attrs["end_time"], 1)
+        np.testing.assert_array_equal(root["time"][:], [0, .5])
+        np.testing.assert_allclose(root["history/time"][:], np.arange(15) / 20)
+        self.assertEqual(root["history/impactor_velocity"].shape, (15,))
+        self.assertEqual(root["fields/displacement"].shape, (2, 12, 3))
+        root.attrs["qc"] = dict(root.attrs["qc"], qc_window_end=.69)
+        with self.assertRaisesRegex(ValueError, "QC window"):
+            verify(self.run_dir, self.path)
+        engine.write_text(engine.read_text().replace("9%", "4%"))
+        clean = self.run_dir / "clean.zarr"
+        convert(self.run_dir, clean)
+        self.assertEqual(verify(self.run_dir, clean)["frames"], 3)
+        root = zarr.open_group(clean, mode="r")
+        self.assertEqual(root.attrs["tags"], "")
+        self.assertEqual(root["history/time"].shape, (21,))
+        engine.write_text(engine.read_text().replace(".8 .001 SHELL 1 4%", ".7 .001 SHELL 1 5%"))
+        with self.assertRaisesRegex(ValueError, "Failed QC"):
+            convert(self.run_dir, self.run_dir / "bad.zarr")
+
     def test_corrupt_arrays_are_rejected(self):
         self.meta["connectors"] = []
         (self.run_dir / "example.json").write_text(json.dumps(self.meta), encoding="utf-8")

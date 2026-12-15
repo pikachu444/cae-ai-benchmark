@@ -219,6 +219,14 @@ def inspect_assembly(run_dir, paths, start, end, metadata, strain):
         xyz[node_ids[physical]] = grid.points[physical]
         if not np.isfinite(xyz[1:]).all():
             raise ValueError(f"Missing physical node in {path.name}")
+        if code == "E10":
+            # Positive margins mean the entire bumper is inside the tool's
+            # projected rectangle, a stricter check than any overlap in Y.
+            wall = _part(grid, 2).bounds
+            x, y = xyz[ids[1], :2].T
+            margins = [x.min()-wall[0], wall[1]-x.max(), y.min()-wall[2], wall[3]-y.max()]
+            key = "min_wall_margins_xy_mm"
+            result[key] = np.minimum(result.get(key, margins), margins).tolist()
         if len(joints):
             now = np.linalg.norm(xyz[joints[:, 0]] - xyz[joints[:, 1]], axis=1)
             result["max_joint_length_change_mm"] = max(
@@ -227,6 +235,15 @@ def inspect_assembly(run_dir, paths, start, end, metadata, strain):
             item = summaries[parts[pid]["name"]]
             a, b = original[index], xyz[index]
             item["max_dz_down_mm"] = max(item["max_dz_down_mm"], float((a[:, 2]-b[:, 2]).max()))
+            if code == "E10":
+                dy = b[:, 1] - a[:, 1]
+                key = "max_abs_mean_dy_mm"
+                item[key] = max(item.get(key, 0), abs(float(dy.mean())))
+                if pid in (6, 7):
+                    z = a[:, 2]
+                    for cap, level in (("foot", z.min()), ("head", z.max())):
+                        key = f"max_abs_mean_{cap}_dy_mm"
+                        item[key] = max(item.get(key, 0), abs(float(dy[z == level].mean())))
             if pid in axial:
                 crush = _axial_motion(a, b)
                 item["max_crush_mm"] = max(item["max_crush_mm"], crush)

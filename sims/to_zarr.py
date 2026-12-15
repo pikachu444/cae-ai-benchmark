@@ -29,6 +29,13 @@ from vtkmodules.vtkCommonDataModel import VTK_QUAD
 from vtkmodules.vtkIOLegacy import vtkUnstructuredGridReader
 import zarr
 
+if __package__:
+    from .history import animation_time
+    from .qc import WINDOW_FIELDS, evaluate
+else:
+    from history import animation_time
+    from qc import WINDOW_FIELDS, evaluate
+
 
 HISTORY = {
     "time": "time_ms",
@@ -69,11 +76,30 @@ def _check_clock(times, step, end, *, animation):
         raise ValueError(f"Invalid {'animation' if animation else 'history'} time samples")
 
 
-def _history(run_dir, meta):
+def _samples(run_dir, meta, paths, qc):
+    """Validate both source clocks before taking their independent inclusive prefixes."""
+    times = np.array([animation_time(path) for path in paths])
+    end = meta["params"]["end_time"]
+    _check_clock(times, meta["animation_ms"], end, animation=True)
     rows = np.genfromtxt(run_dir / "history.csv", delimiter=",", names=True,
-                         dtype=np.float32, ndmin=1, encoding="utf-8")
-    _check_clock(rows["time_ms"], meta["history_ms"], meta["params"]["end_time"], animation=False)
-    return {f"history/{key}": rows[column] for key, column in HISTORY.items()}
+                         dtype=np.float64, ndmin=1, encoding="utf-8")
+    _check_clock(rows["time_ms"], meta["history_ms"], end, animation=False)
+    if qc.get("truncated_at_stop"):
+        cutoff = qc["qc_window_end"]
+        count = np.searchsorted(times, cutoff, side="right")
+        paths, times = paths[:count], times[:count]
+        rows = rows[rows["time_ms"] <= cutoff]
+        if len(paths) < 2 or len(rows) < 2:
+            raise ValueError("Stop window contains too few samples")
+    history = {f"history/{key}": rows[col].astype(np.float32) for key, col in HISTORY.items()}
+    return paths, times.astype(np.float32), history
+
+
+def _native_qc(run_dir, meta):
+    # Keep VTK-only imports usable. Native runs must pass the same gate as batch.
+    if any(run_dir.glob("*_0001.out")) or any(run_dir.glob("*T01.csv")):
+        return evaluate(run_dir, meta)
+    return {}
 
 
 def _von_mises(tensor):
@@ -187,18 +213,22 @@ def convert(run_dir, zarr_path, *, split="", tags="", qc=None):
     """Create a new store. Leave verification and the resume marker to the caller."""
     run_dir, zarr_path = Path(run_dir), Path(zarr_path)
     meta, params, paths = _inputs(run_dir)
-    times = np.empty(len(paths), np.float32)
-    arrays = _history(run_dir, meta)
+    if qc is None:
+        qc = _native_qc(run_dir, meta)
+    if qc.get("passed") is False:
+        raise ValueError(f"Failed QC: {qc.get('reason', '')}")
+    paths, times, arrays = _samples(run_dir, meta, paths, qc)
     fields = {name: np.empty(shape, np.float32)
               for name, shape in _field_shapes(meta, len(paths)).items()}
     for i, path in enumerate(paths):
-        times[i], xyz, shells, frame = _frame(path, meta)
+        time, xyz, shells, frame = _frame(path, meta)
+        if time != times[i]:
+            raise ValueError(f"Time mismatch at {path.name}")
         if i == 0:
             arrays.update(_mesh(meta, xyz, shells))
         _check_geometry(path, arrays, xyz, shells, frame["displacement"])
         for name, values in frame.items():
             fields[name][i] = values
-    _check_clock(times, meta["animation_ms"], params["end_time"], animation=True)
     arrays["time"] = times
     arrays.update({f"fields/{key}": values for key, values in fields.items()})
     root = zarr.open_group(zarr_path, mode="w-", zarr_format=2)
@@ -206,13 +236,15 @@ def convert(run_dir, zarr_path, *, split="", tags="", qc=None):
     tags = tags or meta.get("tags", "")
     if isinstance(tags, list):
         tags = " ".join(tags)
+    if qc.get("truncated_at_stop") and "truncated_at_stop" not in tags.split():
+        tags = (tags + " truncated_at_stop").strip()
     if meta["example"] == "E10_simple_front_end":
         exit_ms = bumper_exit_ms(times, arrays["mesh/coords"], arrays["mesh/node_part"],
                                   fields["displacement"])
         attrs["bumper_exit_ms"] = exit_ms
         if exit_ms is not None and "bumper_outside_wall_y" not in tags.split():
             tags = (tags + " bumper_outside_wall_y").strip()
-    root.attrs.update(**attrs, split=split, tags=tags, qc=qc or {},
+    root.attrs.update(**attrs, split=split, tags=tags, qc=qc,
                       node_index_base=0, von_mises="max(upper, lower) GPa",
                       plastic_strain="middle shell integration point")
     root.create_group("params").attrs.update(params)
@@ -236,6 +268,14 @@ def verify(run_dir, zarr_path):
             raise ValueError(f"Incorrect metadata for {key}")
     if root["params"].attrs.asdict() != params:
         raise ValueError("Generator or solver parameters differ")
+    qc = root.attrs["qc"]
+    native = _native_qc(run_dir, meta)
+    if native and (not native["passed"] or any(
+            qc.get(key) != native[key] for key in (*WINDOW_FIELDS, "energy_error"))):
+        raise ValueError("Stored QC window differs from native diagnostics")
+    if ("truncated_at_stop" in root.attrs["tags"].split()) != bool(qc.get("truncated_at_stop")):
+        raise ValueError("Inconsistent truncation tag")
+    paths, expected_times, static = _samples(run_dir, meta, paths, qc)
 
     def read(key, shape, dtype=np.float32):
         array = root[key]
@@ -247,9 +287,9 @@ def verify(run_dir, zarr_path):
         return values
 
     times = read("time", (len(paths),))
-    _check_clock(times, meta["animation_ms"], params["end_time"], animation=True)
+    if not np.array_equal(times, expected_times):
+        raise ValueError("Animation times differ from source")
     fields = {k: read(f"fields/{k}", shape) for k, shape in _field_shapes(meta, len(paths)).items()}
-    static = _history(run_dir, meta)
     max_diff = 0.0
     for i in sorted({0, len(paths) // 2, len(paths) - 1}):
         time, xyz, shells, frame = _frame(paths[i], meta)

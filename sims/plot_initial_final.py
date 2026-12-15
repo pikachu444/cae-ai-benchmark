@@ -80,7 +80,7 @@ def render_views(code, frames, peak, width, height, colors=None):
     eye = np.array({"E02": (0.28, -1, 0.20), "E03": (0.42, -1, 0.56),
                     "E04": (0.63, -1, 0.60), "E06": (0.93, -1, 0.54),
                     "E07": (0.46, -1, 0.45), "E08": (0.45, -1, 0.58),
-                    "E09": (0.57, -1, 0.68), "E10": (0.52, -1, 0.39)
+                    "E09": (0.57, -1, 0.68), "E10": (0.75, 1, 0.46)
                     }.get(code, (0.72, -1, 0.32)))
     eye /= np.linalg.norm(eye)
     right = np.cross([0, 0, 1], eye)
@@ -202,10 +202,12 @@ def physical_metrics(run_dir: Path) -> dict:
 def assembly_sections(code, frames, params, colors):
     """Cut the two configurations in the same spatial plane, without moving the parts."""
     # A transverse cut through the pole shows both flanges of the intrusion beam.
-    # Rotate the long E06 section so the struck end lies on the right.
+    # On E10 cut through the left rail with Y vertical. The folded bumper
+    # moves away from Y = 0 and would vanish from a transverse section.
     axis, level, axes = {
         "E06": (0, 0, (2, 1)), "E08": (0, params.get("pole_x", 0), (1, 2)),
         "E09": (1, 25, (0, 2)),  # opposite cross member to the cutaway
+        "E10": (0, -80, (2, 1)),
     }.get(code, (1, 0, (0, 2)))
     normal = np.eye(3)[axis]
     sections = []
@@ -216,7 +218,7 @@ def assembly_sections(code, frames, params, colors):
         segments = cut.points[:, axes][lines[:, 1:]]
         sections.append((segments, [colors[pid] for pid in cut.cell_data["PART_ID"]]))
     label = f"Section at {'XYZ'[axis]} = {level:g} mm"
-    if code == "E06":
+    if code in ("E06", "E10"):
         label += "   ·   struck end at right"
     return label, sections
 

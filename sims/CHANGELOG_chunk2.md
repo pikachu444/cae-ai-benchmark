@@ -1,13 +1,91 @@
 # E01–E02 corrections and E06–E10 pilot review
 
-## 2026-12-15 · E10 higher-mass pilots for chunk 3
+## 2026-12-15 · Chunk 3b stop-window recheck
+
+The [new QC rule](BATCH.md#energy-check-at-impactor-stop) changed **zero
+of the 30 current pilot verdicts** on the pre-change decks. All passed on
+their full records, including the former E10 midpoint which had no reversal.
+The three extra 42 kg E10 controls also passed in full. All four archived
+E06 and E09 energy rejections still fail. These native measurements use
+the Engine and history clocks together.
+
+| Archived attempt, by timestamp | First stop, ms | Full error | Through stop + 0.5 ms |
+|---|---:|---:|---:|
+| E06 high 19:00:01 | 8.703 | 20.90% | 17.40% |
+| E09 mid 18:59:39 | 1.571 | 8.71% | 8.71% |
+| E09 mid 19:01:17 | 1.239 | 6.80% | 6.80% |
+| E09 mid 19:03:10 | 1.533 | 5.81% | 5.81% |
+
+The earlier [E01 batch rejection](CHANGELOG_chunk1.md) did change status.
+We retained the existing E01–E09 solver horizons because shortening them
+could discard clean rebound or miss a late stop.
+
+## 2026-12-15 · Chunk 3b E10 barrier and rear mounts
+
+The former 330 × 80 mm wall covered only ±40 mm in Y. The old midpoint
+bumper reached about −150 mm while the rail feet moved about −3 mm on
+average. The dash could bend inside its perimeter and let both rails
+pitch together. The new **450 × 450 mm** wall spans ±225 mm in X and Y
+with 5 mm shells. The [guided rigid tool](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/mat_020_rigid_lsdyna_r.htm)
+still moves freely along Z. Density is recomputed from the meshed area
+and the requested mass. The smooth interface and all 64 welds remain.
+
+Two 40 mm square [fixed rings](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/boundary_spc_lsdyna_r.htm)
+on the dash support the rear rail rims in addition to the original dash
+perimeter. Eight welds per foot lie 5 mm inside each ring, with no weld
+node fixed directly. This idealizes a stiff mounting structure and reduces
+dash compliance. The 36.05 ms horizon allows four extra milliseconds for
+late stops. Each deck has 15,026 input nodes and 14,764 shells. Load and
+gauge ranges, plan rows and run IDs are unchanged. The previous barrier
+attempts are in timestamped siblings of the `E10_rail_*` pilot directories.
+
+### Revised pilot results
+
+All three passed full-run QC. Each Engine terminated normally with zero
+global hourglass energy, no negative volume and no lost deformable shells.
+Starter reported zero errors, matched all 64 weld pairs and issued only
+the expected rigid LAW1 integration warning (1084). The largest sampled
+change in weld length was below 0.001 mm. The midpoint reversed between
+−0.01131 m/s at 27.90009 ms and +0.00221 m/s at 27.95009 ms.
+
+| Pilot | Stop, ms | Final VZ, m/s | Energy error | Δt ratio | Wall travel, mm | Runtime, s |
+|---|---:|---:|---:|---:|---:|---:|
+| Low | 16.609 | +1.222 | 1.40% | 2.45 | 103.71 | 341.4 |
+| Mid | 27.942 | +0.597 | 2.80% | 2.54 | 157.47 | 767.7 |
+| High | 19.925 | +0.760 | 1.70% | 2.05 | 158.48 | 717.1 |
+
+The following values are **maximum / mean** dimensionless effective
+plastic strain at the final frame, using the middle integration point
+of every shell in each rail. Local peaks above 0.60 extend beyond the
+illustrative DP590 curve and should be interpreted qualitatively.
+
+| Pilot | Left rail, part 6 | Right rail, part 7 | Peak shortening L/R, mm | Minimum X/Y edge margins, mm |
+|---|---:|---:|---:|---:|
+| Low | 0.05715 / 0.00756 | 0.07682 / 0.01192 | 2.2 / 3.2 | 72.0 / 195.3 |
+| Mid | 0.79943 / 0.06972 | 0.86561 / 0.06716 | 52.4 / 52.4 | 73.2 / 129.9 |
+| High | 0.85284 / 0.15379 | 0.75583 / 0.15353 | 61.6 / 62.5 | 73.7 / 155.0 |
+
+The 200 restrained nodes had zero displacement in all three cases.
+The entire bumper stayed within the wall in all 74 frames per case.
+The [verified conversions](pilot_zarr_summary.csv) have no
+`bumper_outside_wall_y` tag. Vertical translation of the bumper centroid
+peaked at 2.7, 78.4 and 40.8 mm in magnitude. The rear rail faces moved
+less than 0.027 mm in mean Y throughout. The largest absolute mean Y
+motions at the rail heads were 0.4, 47.3 and 23.9 mm. The boxes shortened
+by 2 mm before the rails in every case. The [midpoint section through
+the left rail](../reports/figures/E10_simple_front_end_pilot.png) shows
+substantial pitch and folding ahead of the restrained feet. This is
+consistent with local collapse in the simplified assembly. A complete
+vehicle's vertical motion cannot be inferred from these supports.
+
+## 2026-12-15 · Superseded E10 higher-mass pilots for chunk 3
 
 **All three new pilots passed numerical QC. Both front rails yielded in
 each pilot.** The full-width wall has a finite height, and the bumper
 eventually moved below its lower edge in every new pilot. The results
 describe this particular barrier and the subsequent redistribution of load.
 
-The current range is **120–190 kg at 35–56 km/h**, with a 32.05 ms end
+These pilots used **120–190 kg at 35–56 km/h**, with a 32.05 ms end
 time. Original 42 kg decks and outputs remain in `pilot/E10_low`,
 `pilot/E10_mid` and `pilot/E10_high`, tagged `e10_lowmass` in the run
 metadata and [pilot summary](pilot_summary.csv). The new directories use

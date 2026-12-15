@@ -18,5 +18,5 @@ PARAM_RANGES = {
 def generate(params, out_dir):
     p = parameters(params, PARAM_RANGES, "E10")
     model = front_structure("E10_simple_front_end", p, rails=True)
-    return model.write(out_dir, mass=p["mass"], velocity=p["velocity"], end_time=32.05,
+    return model.write(out_dir, mass=p["mass"], velocity=p["velocity"], end_time=36.05,
                        wall_friction=0.0)

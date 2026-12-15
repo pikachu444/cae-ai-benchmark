@@ -122,6 +122,15 @@ class TestMultipart(unittest.TestCase):
     def check_welds(self, code, cards, meta, node_ids, node_sets, xyz):
         spc, = cards["*BOUNDARY_SPC_SET"]
         unavailable = set(node_sets[fields(spc[0])[0]]) | set(node_ids[2])
+        if code == "E10":
+            fixed = set(node_sets[fields(spc[0])[0]])
+            self.assertTrue(fixed.issubset(node_ids[8]))
+            self.assertEqual(fields(spc[0])[2:8], [1] * 6)
+            for cx in (-80, 80):
+                rim = {nid for nid in node_ids[8]
+                       if max(abs(xyz[nid-1, 0] - cx), abs(xyz[nid-1, 1])) == 20}
+                self.assertEqual(len(rim), 32)
+                self.assertTrue(rim.issubset(fixed))
         welds = cards["*CONSTRAINED_NODAL_RIGID_BODY"]
         links = {link["id"]: link for link in meta["connectors"]}
         self.assertEqual(len(links), len(meta["connectors"]))
@@ -185,7 +194,9 @@ class TestMultipart(unittest.TestCase):
                 self.assertAlmostEqual(overlap, 1)
                 self.assertAlmostEqual(p["velocity"] * 3.6, {"low": 35, "mid": 45.5, "high": 56}[corner])
                 self.assertEqual(p["mass"], {"low": 120, "mid": 155, "high": 190}[corner])
-                self.assertEqual(p["end_time"], 32.05)
+                self.assertEqual(p["end_time"], 36.05)
+                np.testing.assert_allclose(tool[:, :2].min(0), [-225, -225])
+                np.testing.assert_allclose(tool[:, :2].max(0), [225, 225])
                 self.assertEqual(p["run_id"], f"E10_rail_{corner}")
         if code == "E08":
             self.assertAlmostEqual(tool[:, 0].mean(), p["pole_x"])

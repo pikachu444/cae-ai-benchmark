@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from sims.history import export_history
-from sims.qc import evaluate, log_failure, read_history
+from sims.qc import RULE_VERSION, evaluate, log_failure, read_history
 
 
 ENGINE = """\
@@ -43,6 +43,73 @@ class QualityGates(unittest.TestCase):
         self.assertAlmostEqual(result["part_he_ratio"], 4 / 80)
         self.assertAlmostEqual(result["energy_error"], 0.015)
         self.assertAlmostEqual(result["dt_drop"], 2)
+
+    def rebound(self, *, speed=1, late_error=18.4, early_error=-4.6, late_step=.001):
+        self.output.write_text(
+            f"0 0 .001 SHELL 1 0%\n100 .75 .001 SHELL 1 {early_error}%\n"
+            f"200 .76 {late_step} SHELL 1 {late_error}%\nNORMAL TERMINATION\n")
+        self.history.write_text(
+            "time,INTERNAL ENERGY,KINETIC ENERGY,ROTATION ENERGY,EXTERNAL WORK,"
+            "HOURGLASS ENERGY,TIME STEP,DATABASE_HISTORY_NODE 5 VZ,\n"
+            "0,0,100,0,0,0,.001,-3\n"
+            ".2,98,1,0,0,0,.001,-1\n"
+            f".3,97,1,0,0,0,.001,{speed}\n"
+            ".75,94,2,0,0,0,.001,-1\n"
+            f".8,99,1,0,0,0,.001,{speed}\n")
+
+    def test_interpolated_first_stop_and_independent_clocks(self):
+        self.rebound()
+        result = evaluate(self.run_dir)
+        self.assertTrue(result["passed"], result)
+        self.assertTrue(result["truncated_at_stop"])
+        self.assertAlmostEqual(result["t_stop"], .25)
+        self.assertAlmostEqual(result["qc_window_end"], .75)
+        self.assertAlmostEqual(result["energy_error_full"], .184)
+        self.assertAlmostEqual(result["energy_error_window"], .046)
+        self.assertAlmostEqual(result["energy_error"], .046)
+        # A transient exactly at the cutoff on either clock must still fail.
+        self.rebound(early_error=5)
+        self.assertFalse(evaluate(self.run_dir)["passed"])
+        self.rebound()
+        self.history.write_text(self.history.read_text().replace(".75,94", ".75,93"))
+        self.assertFalse(evaluate(self.run_dir)["passed"])
+
+    def test_clean_rebound_and_no_stop(self):
+        self.rebound(late_error=4.9)
+        result = evaluate(self.run_dir)
+        self.assertTrue(result["passed"])
+        self.assertFalse(result["truncated_at_stop"])
+        self.assertAlmostEqual(result["energy_error"], .049)
+        self.rebound(speed=-.001)
+        result = evaluate(self.run_dir)
+        self.assertFalse(result["passed"])
+        self.assertIsNone(result["t_stop"])
+        self.assertEqual(result["energy_error_full"], result["energy_error_window"])
+
+    def test_late_history_failure_can_be_truncated_but_other_gates_stay_full(self):
+        self.rebound(late_error=1)
+        self.history.write_text(self.history.read_text().replace(".8,99", ".8,110"))
+        result = evaluate(self.run_dir)
+        self.assertTrue(result["truncated_at_stop"])
+        self.assertAlmostEqual(result["energy_error_full"], .11)
+        self.rebound(late_step=.0001)
+        self.history.write_text(self.history.read_text().replace(".8,99,1,0,0,0", ".8,99,1,0,0,11"))
+        result = evaluate(self.run_dir)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["truncated_at_stop"])
+        self.assertIn("dt_drop", result["reason"])
+        self.assertIn("hg_ratio", result["reason"])
+
+    def test_log_upgrade_preserves_unversioned_failures(self):
+        path = self.run_dir / "failed.csv"
+        path.write_text('run_id,reason\nold,"solver, failed"\n')
+        self.rebound(speed=-1)
+        log_failure(self.run_dir, "new", evaluate(self.run_dir))
+        with path.open(newline="") as source:
+            old, new = csv.DictReader(source)
+        self.assertEqual((old["reason"], old["rule_version"]), ("solver, failed", ""))
+        self.assertEqual((new["run_id"], new["rule_version"]), ("new", RULE_VERSION))
+        self.assertAlmostEqual(float(new["energy_error_full"]), .184)
 
     def test_native_e01_mid_history(self):
         # Byte-for-byte copy, including the converter's non-UTF-8 title padding.

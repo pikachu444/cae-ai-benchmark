@@ -1,5 +1,44 @@
 # E01–E05 pilot record
 
+## 2026-12-15 · Chunk 3b stop-window check
+
+All 15 current E01–E05 pilots still pass on the full run. The three E04
+tools reverse at 3.047, 2.573 and 2.210 ms. Their full-run errors are
+0.339%, 1.000% and 0.900%, so the converter keeps all 13 frames per case.
+The [batch guide](BATCH.md) defines the stop rule and the archived E02
+table below predates the longer inclined-tool runs in [chunk 2](CHANGELOG_chunk2.md).
+
+The first batch tube, E01_0001, used 1.2241 mm steel, 115.829 kg and
+14.602 m/s. Its original Engine and T01 outputs put the first reversal
+at 16.6961 ms between velocities of −0.1773 and +0.0154 m/s. The largest
+absolute error through 17.1961 ms was 4.60%. The Engine first exceeded
+5% at 17.39 ms and reached 18.40% on rebound. The original rejection
+remains in [failed.csv](E01_square_tube_axial/failed.csv). The saved
+diagnostics establish eligibility for truncation. The animations had
+already been removed, so a fresh solve was needed for the store.
+
+### Limited batch rerun
+
+The [three-row check](batch_progress.csv) completed with three verified
+training stores. The E01_0001 keyword deck and generated Engine deck
+matched the originals byte for byte. The late energy excursion differed
+between solves, although both peaks in the stop window were 4.60%.
+The source of that variability is unresolved. Both runs reached about
+176.5 mm of travel, deep into the compacted stack.
+
+| Row | Stop, ms | Window end, ms | Full error | Window error | Frames | History rows |
+|---|---:|---:|---:|---:|---:|---:|
+| E01_0001 | 16.674 | 17.174 | 7.542% | 4.600% | 35 | 344 |
+| E01_0002 | 18.311 | 18.811 | 1.327% | 1.327% | 50 | 481 |
+| E01_0003 | 9.225 | 9.725 | 1.600% | 1.600% | 50 | 481 |
+
+E01_0001 carries both `bottoming_out` and `truncated_at_stop`. Its final
+stored frame is at 17.00010 ms and the last retained history sample is at
+17.15013 ms. All three runs had zero maximum absolute difference on the
+sampled VTK fields. The Step 2 reader loaded every frame, and all six
+stored history arrays matched the selected source samples exactly at
+float32 precision. The other two runs retain clean rebound through 24.05 ms.
+
 ## 2026-12-15 · Chunk 1b completed
 
 **15/15 final pilots passed numerical QC and showed the expected modes.**

@@ -73,6 +73,10 @@ def front_structure(example, p, *, rails):
             foot, head = _member(model, pid, cx, 20, 20, rail_base, 105)
             _attach(model, panel, foot, cx, 15)
             _attach(model, head, lower, cx, 15)
+            # Support the dash behind the rail rim. Loads still enter through
+            # the eight welds one mesh row inside this clamped mounting ring.
+            model.fixed.extend(panel[x, y] for x, y in foot
+                               if max(abs(x - cx), abs(y)) == 20)
         box_base = cross_base + 20 + spacing(support, box)
     else:
         support = p["back_thickness"]
@@ -88,7 +92,13 @@ def front_structure(example, p, *, rails):
         foot, head = _member(model, pid, cx, 15, 15, box_base, 90, trigger=True)
         _attach(model, upper, foot, cx, 10)
         _attach(model, head, rear, cx, 10)
-    # 40% overlap covers x = -150 .. -30 mm, directly loading only the left box.
-    edge = -30 if p.get("offset") else 165
-    _face(model, 2, -165, edge, 40, bumper_base + 20 + (bumper + 1)/2 + 0.25, reverse=True)
+    wall_z = bumper_base + 20 + (bumper + 1)/2 + 0.25
+    if rails:
+        # Old pilots swept |x| and |y| up to 154 mm. Leave >70 mm beyond
+        # that envelope on each side while retaining the 5 mm contact mesh.
+        _face(model, 2, -225, 225, 225, wall_z, reverse=True)
+    else:
+        # 40% overlap covers x = -150 .. -30 mm, directly loading only the left box.
+        edge = -30 if p.get("offset") else 165
+        _face(model, 2, -165, edge, 40, wall_z, reverse=True)
     return model
