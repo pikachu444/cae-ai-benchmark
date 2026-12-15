@@ -1,0 +1,5 @@
+timestamp,run_id,example,split,status,solver_s,total_s,qc,zarr_MB,disk_free_GB
+2026-12-15T10:35:26+00:00,E09_0001,E09_battery_underbody,train,ok,16.6,24.3,"{""termination"":""normal"",""hg_ratio"":0.0,""part_he_ratio"":0.0006623899905287896,""energy_error"":0.020389654697750538,""dt_drop"":1.2098966465532637,""negative_volume"":false,""reason"":"""",""frames"":13,""max_abs_diff"":0.0}",0.7339,73.99
+2026-12-15T10:35:27+00:00,E04_0001,E04_plate_ball_impact,train,ok,16.7,25.11,"{""termination"":""normal"",""hg_ratio"":0.0,""part_he_ratio"":9.141063349774347e-05,""energy_error"":0.009000000000000001,""dt_drop"":1.1094046264694728,""negative_volume"":false,""reason"":"""",""frames"":13,""max_abs_diff"":0.0}",0.5998,74.02
+2026-12-15T10:35:36+00:00,E04_0001,E04_plate_ball_impact,train,skipped,0.0,0.0,verified,0.5998,74.02
+2026-12-15T10:35:36+00:00,E09_0001,E09_battery_underbody,train,skipped,0.0,0.0,verified,0.7339,74.02

@@ -17,11 +17,11 @@ import time
 import psutil
 
 if __package__:
-    from .generators import EXAMPLES
+    from .generators import EXAMPLES, pilot_id
     from .history import check_mapping, export_history
     from .qc import evaluate, log_failure
 else:
-    from generators import EXAMPLES
+    from generators import EXAMPLES, pilot_id
     from history import check_mapping, export_history
     from qc import evaluate, log_failure
 
@@ -35,13 +35,13 @@ FIELDS = (
     "passed", "reason", "initial_ke_J", "final_ie_J", "final_ke_J", "peak_force_kN",
     "max_vz_m_s", "final_vz_m_s", "velocity_source",
     "bottoming_out", "max_travel_mm", "parts", "welds", "verified_welds",
-    "min_contact_J", "max_contact_J", "final_contact_J",
+    "min_contact_J", "max_contact_J", "final_contact_J", "tags",
 )
 
 
 def case(module, corner, *, rerun=False):
     name = module.__name__.split(".")[-1]
-    run_id = f"{name[:3]}_{corner}"
+    run_id = pilot_id(name[:3], corner)
     folder = SIMS / name / "pilot" / run_id
     deck = folder / f"{run_id}.k"
     # Keep previous native output together with the exact inputs which produced
@@ -81,6 +81,7 @@ def run(case_data, generate_only=False):
     deck, meta, existing = case_data
     folder = deck.parent
     row = {key: meta[key] for key in ("example", "run_id", "nodes", "elements")}
+    row["tags"] = " ".join(meta.get("tags", []))
     row.update(parts=len(meta["part_ids"]), welds=len(meta["connectors"]))
     timing_path = folder / "timing.json"
     if existing:
@@ -102,8 +103,17 @@ def run(case_data, generate_only=False):
             return dict(row, termination="not_run", reason=times["blocked"])
         timing_path.write_text(json.dumps(times) + "\n", encoding="utf-8")
     row.update(times)
-    row.update(evaluate(folder))
-    errors = [row["reason"], times.get("error", "")]
+    row.update(check_output(deck, meta, times.get("error", "")))
+    if not existing:
+        log_failure(folder.parent.parent, deck.stem, row)
+    return row
+
+
+def check_output(deck, meta, runner_error=""):
+    """Apply identical numerical, deck-mapping and history checks to pilots and batch rows."""
+    folder = deck.parent
+    row = evaluate(folder)
+    errors = [row["reason"], runner_error]
     if row["termination"] == "normal":
         for analyze in (check_mapping, export_history):
             try:
@@ -119,8 +129,6 @@ def run(case_data, generate_only=False):
                           f"final VZ {row['final_vz_m_s']:.3f} m/s")
     row["reason"] = "; ".join(filter(None, errors))
     row["passed"] = not row["reason"]
-    if not existing:
-        log_failure(folder.parent.parent, deck.stem, row)
     return row
 
 
@@ -143,7 +151,7 @@ def review(cases, rows):
             (folder / "physical_metrics.json").write_text(
                 json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
             print(folder.name, metrics)
-            preferred = f"{code}_high" if code in ("E02", "E07") else f"{code}_mid"
+            preferred = pilot_id(code, "high" if code in ("E02", "E07") else "mid")
             if folder.name == preferred and rows[folder.name]["passed"]:
                 plot(code, folder, FIGURES / f"{meta['example']}_pilot.png")
         except (OSError, KeyError, ValueError, RuntimeError) as exc:
@@ -166,14 +174,17 @@ def save(rows):
         for code in EXAMPLES:
             for corner in CORNERS:
                 key = f"{code}_{corner}"
-                if key in rows:
-                    writer.writerow(rows[key])
+                if code == "E10" and key in rows:
+                    writer.writerow(dict(rows[key], tags="e10_lowmass"))
+                current = pilot_id(code, corner)
+                if current in rows:
+                    writer.writerow(rows[current])
 
 
 def report(rows):
     for code, module in EXAMPLES.items():
         example = module.__name__.split(".")[-1]
-        group = [rows[f"{code}_{c}"] for c in CORNERS if f"{code}_{c}" in rows]
+        group = [rows[pilot_id(code, c)] for c in CORNERS if pilot_id(code, c) in rows]
         if not group:
             continue
         image = Path("reports/figures") / f"{example}_pilot.png"

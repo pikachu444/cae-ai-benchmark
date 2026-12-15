@@ -46,13 +46,12 @@ def _attach(model, lower, upper, center, radius):
                 model.weld(lower[point], upper[point])
 
 
-def _gap(a, b):
-    # Midsurface spacing includes both half-thicknesses and assembly clearance.
-    return (a + b) / 2 + 0.1
-
-
 def front_structure(example, p, *, rails):
     """Build from the restrained rear panel towards the moving barrier (+Z)."""
+    def spacing(a, b):
+        # Midsurface spacing includes both half-thicknesses and assembly clearance.
+        return (a + b) / 2 + p["assembly_gap"]
+
     model = Model(example, p)
     bumper, box = p["bumper_thickness"], p["box_thickness"]
     model.part(1, "bumper", bumper)
@@ -67,23 +66,23 @@ def front_structure(example, p, *, rails):
         model.part(7, "rail_right", rail)
         model.part(8, "dash_panel", p["dash_thickness"])
         panel = _face(model, 8, -130, 130, 40, 0)
-        rail_base = _gap(p["dash_thickness"], rail)
-        cross_base = rail_base + 105 + _gap(rail, support)
+        rail_base = spacing(p["dash_thickness"], rail)
+        cross_base = rail_base + 105 + spacing(rail, support)
         lower, upper = _member(model, 5, 0, 115, 25, cross_base, 20)
         for pid, cx in enumerate(centers, 6):
             foot, head = _member(model, pid, cx, 20, 20, rail_base, 105)
             _attach(model, panel, foot, cx, 15)
             _attach(model, head, lower, cx, 15)
-        box_base = cross_base + 20 + _gap(support, box)
+        box_base = cross_base + 20 + spacing(support, box)
     else:
         support = p["back_thickness"]
         model.part(5, "back_plate", support)
         panel = upper = _face(model, 5, -115, 115, 30, 0)
-        box_base = _gap(support, box)
+        box_base = spacing(support, box)
     xmax, ymax = max(panel)
     model.fixed.extend(nid for (x, y), nid in panel.items() if abs(x) == xmax or abs(y) == ymax)
 
-    bumper_base = box_base + 90 + _gap(box, bumper)
+    bumper_base = box_base + 90 + spacing(box, bumper)
     rear, _ = _member(model, 1, 0, 150, 25, bumper_base, 20)
     for pid, cx in enumerate(centers, 3):
         foot, head = _member(model, pid, cx, 15, 15, box_base, 90, trigger=True)

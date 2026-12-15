@@ -190,6 +190,8 @@ def inspect_assembly(run_dir, paths, start, end, metadata, strain):
         shell = _part(end, pid)
         summaries[part["name"]] = dict(
             final_ie_J=history[-1][key], peak_ie_J=max(row[key] for row in history),
+            final_max_epsp=float(shell.cell_data[strain].max()),
+            final_mean_epsp=float(shell.cell_data[strain].mean(dtype=np.float64)),
             peak_surface_epsp=max(float(shell.cell_data[strain + layer].max())
                                   for layer in ("_Upper", "_Lower")),
             max_dz_down_mm=0.0)

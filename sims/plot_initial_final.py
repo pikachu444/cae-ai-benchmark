@@ -26,8 +26,10 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
 if __package__:
+    from .generators import pilot_id
     from .inspect_pilots import inspect
 else:
+    from generators import pilot_id
     from inspect_pilots import inspect
 
 
@@ -325,7 +327,7 @@ def plot_histories(output, *, multipart=False):
     for row, (code, example) in zip(axes, examples, strict=True):
         row[0].set_ylabel(code, rotation=0, labelpad=23, fontsize=12, weight="bold", color=ink)
         for corner, color in zip(("low", "mid", "high"), ("#137c77", "#3154ae", "#c04b1c")):
-            path = SIMS / example / "pilot" / f"{code}_{corner}" / "history.csv"
+            path = SIMS / example / "pilot" / pilot_id(code, corner) / "history.csv"
             t, v, force, ie, ke = np.loadtxt(path, delimiter=",", skiprows=1,
                                              usecols=range(5), unpack=True)
             for ax, y in zip(row, (force, v, 100*ie/ke[0])):
@@ -363,7 +365,7 @@ def plot_contact_sequence(output):
         ax.set_title(f"{code}    {title}", loc="left", color=ink, weight="bold", pad=15)
         for index, (corner, color) in enumerate(zip(
                 ("low", "mid", "high"), ("#137c77", "#3154ae", "#c04b1c"))):
-            run = SIMS / EXAMPLES[code][0] / "pilot" / f"{code}_{corner}"
+            run = SIMS / EXAMPLES[code][0] / "pilot" / pilot_id(code, corner)
             data = json.loads((run / "physical_metrics.json").read_text(encoding="utf-8"))
             y = 10 - index * 4
             ax.text(-.36, (y - 1 + .6)/11.2, corner.capitalize(), transform=ax.transAxes,
@@ -394,7 +396,7 @@ def main():
             parser.error(f"Unknown example {code}")
         example = EXAMPLES[code][0]
         corner = args.corner or ("high" if code in ("E02", "E07") else "mid")
-        run_dir = SIMS / example / "pilot" / f"{code}_{corner}"
+        run_dir = SIMS / example / "pilot" / pilot_id(code, corner)
         plot(code, run_dir, FIGURES / f"{example}_pilot.png")
 
 

@@ -1,0 +1,122 @@
+"""One-time, CPU-side graph partitioning and attention routing for a shell mesh."""
+
+from collections import defaultdict, deque
+from dataclasses import dataclass, fields
+from math import ceil, dist
+
+import torch
+from torch import Tensor
+
+from models.data import Mesh
+
+
+@dataclass(frozen=True)
+class PatchLayout:
+    element_patch: Tensor  # [E] contiguous patch indices
+    patch_part: Tensor     # [P] indices into part_ids
+    part_ids: Tensor       # [B] raw part IDs
+    node_patches: Tensor   # [N,4] incident and nearby patches, -1 for padding
+    allowed: Tensor        # SDPA mask, token order: patches, parts, global, welds
+
+    def to(self, device) -> "PatchLayout":
+        return PatchLayout(*(getattr(self, f.name).to(device) for f in fields(self)))
+
+
+def _partition(shells, part_ids, patch_size):
+    """Incremental multi-source BFS, with one initial seed per component.
+
+    Each shell edge costs one hop. A new seed's wavefront stops where an
+    existing seed is already as close. Retaining ties keeps cells connected.
+    """
+    owners = defaultdict(list)
+    graph = [[] for _ in shells]
+    for e, (corners, pid) in enumerate(zip(shells, part_ids)):
+        for i, a in enumerate(corners):
+            b = corners[i - 1]
+            if a == b:
+                continue
+            edge = (pid, min(a, b), max(a, b))
+            for other in owners[edge]:
+                graph[e].append(other)
+                graph[other].append(e)
+            owners[edge].append(e)
+
+    distances = [len(shells)] * len(shells)
+    labels = [-1] * len(shells)
+    patch_parts = []
+    for first, pid in enumerate(part_ids):
+        if labels[first] != -1:
+            continue
+        component = []
+        seed = first
+        remaining = 1
+        while remaining:
+            label = len(patch_parts)
+            patch_parts.append(pid)
+            distances[seed] = 0
+            labels[seed] = label
+            queue = deque([seed])
+            while queue:
+                current = queue.popleft()
+                if seed == first:
+                    component.append(current)
+                d = distances[current] + 1
+                for neighbor in graph[current]:
+                    if d < distances[neighbor]:
+                        distances[neighbor] = d
+                        labels[neighbor] = label
+                        queue.append(neighbor)
+            if seed == first:
+                remaining = ceil(len(component) / patch_size)
+            remaining -= 1
+            if remaining:
+                seed = max(component, key=distances.__getitem__)
+    return labels, patch_parts
+
+
+def build_patches(mesh: Mesh, patch_size: int = 48) -> PatchLayout:
+    """Target a mean patch size per connected component, never crossing a part."""
+    if patch_size < 1:
+        raise ValueError("patch_size must be positive")
+    shells = mesh.shells.tolist()
+    labels, patch_parts = _partition(shells, mesh.part_id.tolist(), patch_size)
+    element_patch = torch.tensor(labels, dtype=torch.long)
+    ids, patch_part = torch.unique(torch.tensor(patch_parts), return_inverse=True)
+    p = len(patch_parts)
+    coords = mesh.coords.detach().cpu()
+    centers = coords.new_zeros((p, 3))
+    centers.index_add_(0, element_patch, coords[mesh.shells.cpu()].mean(1))
+    centers = (centers / torch.bincount(element_patch)[:, None]).tolist()
+
+    incident = [set() for _ in range(len(coords))]
+    for label, corners in zip(labels, shells):
+        for n in corners:
+            incident[n].add(label)
+    adjacent = [set() for _ in range(p)]
+    for patches in incident:
+        for i in patches:
+            adjacent[i].update(patches)
+    # Prioritize incident patches, then expand one ring on the same sheet.
+    # A neighboring surface close in XYZ but detached is never a candidate.
+    local = []
+    for xyz, pid, patches in zip(coords.tolist(), mesh.node_part.tolist(), incident):
+        candidates = set().union(*(adjacent[i] for i in patches if patch_parts[i] == pid))
+        nearby = sorted((i for i in candidates if patch_parts[i] == pid),
+                        key=lambda i: (i not in patches, dist(xyz, centers[i]), i))[:4]
+        if not nearby:
+            raise ValueError(f"Node in part {pid} has no incident shell of that part")
+        local.append(nearby + [-1] * (4 - len(nearby)))
+
+    # The dense backbone is small (hundreds of tokens). Weld communication
+    # is bidirectional and restricted to patches containing an attachment.
+    trunk = p + len(ids) + 1
+    allowed = torch.zeros((trunk + len(mesh.pairs),) * 2, dtype=torch.bool)
+    allowed[:trunk, :trunk] = True
+    for w, (nodes, parts) in enumerate(zip(mesh.pairs.tolist(), mesh.parts.tolist())):
+        for n, pid in zip(nodes, parts):
+            attached = [i for i in incident[n] if patch_parts[i] == pid]
+            if not attached:
+                raise ValueError(f"Connector {w} does not attach to part {pid} at node {n}")
+            allowed[trunk + w, attached] = True
+            allowed[attached, trunk + w] = True
+    return PatchLayout(element_patch, patch_part, ids, torch.tensor(local), allowed)

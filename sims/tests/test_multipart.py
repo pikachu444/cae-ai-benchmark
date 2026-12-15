@@ -184,6 +184,9 @@ class TestMultipart(unittest.TestCase):
             else:
                 self.assertAlmostEqual(overlap, 1)
                 self.assertAlmostEqual(p["velocity"] * 3.6, {"low": 35, "mid": 45.5, "high": 56}[corner])
+                self.assertEqual(p["mass"], {"low": 120, "mid": 155, "high": 190}[corner])
+                self.assertEqual(p["end_time"], 32.05)
+                self.assertEqual(p["run_id"], f"E10_rail_{corner}")
         if code == "E08":
             self.assertAlmostEqual(tool[:, 0].mean(), p["pole_x"])
             self.assertAlmostEqual(parts[3]["thickness"], p["beam_thickness"])

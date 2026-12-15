@@ -1,6 +1,86 @@
 # E01–E02 corrections and E06–E10 pilot review
 
-## 2026-12-15
+## 2026-12-15 · E10 higher-mass pilots for chunk 3
+
+**All three new pilots passed numerical QC. Both front rails yielded in
+each pilot.** The full-width wall has a finite height, and the bumper
+eventually moved below its lower edge in every new pilot. The results
+describe this particular barrier and the subsequent redistribution of load.
+
+The current range is **120–190 kg at 35–56 km/h**, with a 32.05 ms end
+time. Original 42 kg decks and outputs remain in `pilot/E10_low`,
+`pilot/E10_mid` and `pilot/E10_high`, tagged `e10_lowmass` in the run
+metadata and [pilot summary](pilot_summary.csv). The new directories use
+`E10_rail_low`, `E10_rail_mid` and `E10_rail_high`. No pilots enter the
+[batch plan](batch_plan.csv).
+
+### Energy estimate
+
+The nominal 42 kg pilot put 1.62 kJ into the two boxes over about 25.5 mm
+of shortening and 1.65 kJ into the rest of the assembly. Extrapolating
+box work to 60–70 mm and allowing for bumper, cross member and dash
+deformation gives roughly 6–8 kJ ahead of substantial rail work. The
+50 mm E01 mid tube averaged 71 kN on its plateau. Using 60–80 kN as an
+approximate per-rail force for the 40 mm rails, two rails working
+through 20–40 mm of useful shortening require another 2.4–6.4 kJ.
+These are sizing estimates. The nominal 155 kg impact at 45.5 km/h
+supplies 12.38 kJ. The longer recording window allows for deceleration
+over the increased travel. Wall geometry, welds, material law and the
+original ±20% gauge ranges are unchanged.
+
+| Pilot | kg | km/h | Initial KE, kJ | Max energy error | Δt ratio | Final VZ, m/s | Wall s | QC |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Low | 120 | 35 | 5.671 | 1.20% | 2.14 | +0.366 | 221.8 | Pass |
+| Mid | 155 | 45.5 | 12.380 | 1.85% | 2.15 | −0.795 | 517.1 | Pass |
+| High | 190 | 56 | 22.988 | 3.80% | 2.07 | +1.897 | 524.0 | Pass |
+
+All three Engines terminated normally with zero global hourglass energy,
+no reported negative volume and no lost deformable shells. All 64 welds
+per case matched the resolved Starter nodes. The final history sample at
+mid still shows downward travel with 50 J of kinetic energy (0.40% of
+initial KE). Low and high rebounded. The pilots used four threads apiece,
+at most two concurrent jobs and a process-local RAM threshold of 0.55 GiB.
+Cached E10 Starter and Engine memory reports were 244 MB and 86 MB.
+The runner default remains 1.0 GiB.
+
+### Final effective plastic strain
+
+Each cell gives **maximum / arithmetic mean** over all physical shells
+of the part at the final animation sample, including zero-strain shells.
+The dimensionless field is [middle integration point EPSP](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/faq_rad_post_processing_r.htm).
+Peaks above the illustrative curve's last point (0.60) have limited
+quantitative meaning. No failure law was fitted.
+
+| Part | Low | Mid | High |
+|---|---:|---:|---:|
+| Bumper | 0.13129 / 0.01040 | 0.13968 / 0.01264 | 0.23187 / 0.01929 |
+| Rigid wall | 0 / 0 | 0 / 0 | 0 / 0 |
+| Left box | 0.92804 / 0.14481 | 0.92821 / 0.17751 | 0.84467 / 0.20944 |
+| Right box | 0.79428 / 0.14242 | 0.82438 / 0.17192 | 0.75372 / 0.20870 |
+| Cross member | 0.18620 / 0.01794 | 0.18132 / 0.01523 | 0.21305 / 0.02055 |
+| Left rail | 0.29315 / 0.01097 | 0.50721 / 0.06293 | 1.02709 / 0.11028 |
+| Right rail | 0.30110 / 0.01088 | 0.49056 / 0.06425 | 1.02381 / 0.10765 |
+| Dash | 0.20219 / 0.03303 | 0.38024 / 0.05361 | 0.50987 / 0.09252 |
+
+Peak left/right rail shortening was 19.0/19.0, 49.4/48.6 and 53.2/52.9 mm.
+The two rails together retained 0.473, 4.089 and 8.686 kJ of internal
+energy. At mid, 542/800 left and 550/800 right rail shells exceeded 0.01
+EPSP. At high the counts were 727 and 724. The old midpoint had mean
+rail EPSP of 0.00033 and 0.00034 and less than 2 mm axial shortening.
+
+The rails crossed 2 mm shortening by 14.5, 10.5 and 8.5 ms. The first
+sample with the entire bumper outside the wall's Y extent (−40 to +40 mm)
+occurred later, at 16.5, 12.0 and 10.0 ms respectively. The converter
+records `bumper_exit_ms` and tags these runs `bumper_outside_wall_y` for
+filtering separately from QC. High reached 235.6 mm wall travel and a
+late 831 kN total wall reaction at 23.90 ms during deep compaction.
+The shared contact interface cannot isolate the contribution of the rails.
+A taller barrier would need its own validation.
+
+All [33 pilot conversions](pilot_zarr_summary.csv) passed the array,
+clock and VTK round-trip checks. See the [batch guide](BATCH.md).
+
+## 2026-12-15 · Original chunk 2 review with 42 kg E10
 
 **30 of 30 final pilots passed numerical QC and the output checks.** All
 impactors rebounded. The new assemblies averaged 50.8 s from Starter through

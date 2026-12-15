@@ -1,0 +1,19 @@
+index: data/index.csv
+seed: 42
+minutes: 10
+amp: true
+checkpointing: true
+lr: 0.0002
+weight_decay: 0.01
+rollout_steps: 4
+log_every: 20
+weights: {displacement: 1.0, von_mises: 1.0, plastic_strain: 1.0}
+model: crashtral_s
+models:
+  crashtral_s: {size: S, patch_size: 48}
+  crashtral_m: {size: M, patch_size: 48}
+  meshgraphnet: {}
+  meshgraphnet_ar: {}
+  transolver: {}
+  geotransolver: {}
+  figconvunet: {}

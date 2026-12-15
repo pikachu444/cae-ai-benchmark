@@ -18,3 +18,8 @@ EXAMPLES = {
     "E09": E09_battery_underbody,
     "E10": E10_simple_front_end,
 }
+
+
+def pilot_id(code, corner):
+    # Keep the original 42 kg E10 decks and results at their native paths.
+    return f"E10_rail_{corner}" if code == "E10" else f"{code}_{corner}"

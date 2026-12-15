@@ -1,3 +1,8 @@
 # Reproducible pilot inputs, native outputs, time histories and old attempts.
 E0[1-9]_*/pilot/
 E10_*/pilot/
+
+# Per-run inputs and solver output. The plan and progress CSVs stay visible.
+E0[1-9]_*/runs/
+E10_*/runs/
+batch.log

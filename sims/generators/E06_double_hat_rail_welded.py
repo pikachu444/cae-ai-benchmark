@@ -51,7 +51,7 @@ def generate(params, out_dir):
             d = min(1, abs(length - z - 16) / 12)
             bead = 0.7 * (1 + cos(pi * d))
             rows[z] = [model.node(pid, (x - bead * max(-1, min(1, x/20)),
-                                        side * (y * (1 - bead/20) + t/2 + 0.05), z))
+                                        side * (y * (1 - bead/20) + (t + p["assembly_gap"])/2), z))
                        for x, y in section]
         model.fixed.extend(rows[0])
         model.grid(pid, list(rows.values())[::side])

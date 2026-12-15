@@ -11,17 +11,32 @@ import numpy as np
 from .materials import MATERIALS, material_cards
 
 
+# Only vary gauges and loads outside the pilot envelope. Keep contact settings,
+# categorical offsets, tool clearances and E10's road speeds in their own ranges.
+def ood_axes(code, ranges):
+    return [key for key in ranges if "thickness" in key or key == "mass"
+            or (key == "velocity" and code != "E10")]
+
+
 def parameters(params, ranges, code):
-    unknown = params.keys() - ranges.keys() - {"run_id", "material"}
+    if code in ("E06", "E07", "E10"):
+        # Clear distance in mm across welded sheets, fixed at 0.1 in the main set.
+        ranges = {**ranges, "assembly_gap": (0.05, 0.15)}
+    unknown = params.keys() - ranges.keys() - {"run_id", "material", "ood"}
     if unknown:
         raise ValueError(f"Unknown parameters: {sorted(unknown)}")
     p = {"material": "DP590", "run_id": code, **params}
+    # An explicit plan flag enables extrapolation. It isn't a physical input.
+    extrapolate = ood_axes(code, ranges) if p.pop("ood", False) is True else ()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", p["run_id"]):
         raise ValueError("Invalid run id")
     if p["material"] not in MATERIALS:
         raise ValueError(f"Unknown material {p['material']}")
     for key, (low, high) in ranges.items():
         p[key] = float(p.get(key, (low + high) / 2))
+        if key in extrapolate:
+            margin = 0.1 * (high - low)
+            low, high = low - margin, high + margin
         if not low <= p[key] <= high:
             raise ValueError(f"{key} must lie in [{low}, {high}]")
     return p

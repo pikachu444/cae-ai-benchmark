@@ -10,6 +10,7 @@ PARAM_RANGES = {
     "rail_thickness": (1.44, 2.16),
     "dash_thickness": (1.6, 2.4),
     "velocity": (35 / 3.6, 56 / 3.6),  # km/h to mm/ms
+    "mass": (120.0, 190.0),  # kg, see the crush-work estimate in CHANGELOG_chunk2
     "friction": (0.1, 0.3),
 }
 
@@ -17,5 +18,5 @@ PARAM_RANGES = {
 def generate(params, out_dir):
     p = parameters(params, PARAM_RANGES, "E10")
     model = front_structure("E10_simple_front_end", p, rails=True)
-    return model.write(out_dir, mass=42.0, velocity=p["velocity"], end_time=14.05,
+    return model.write(out_dir, mass=p["mass"], velocity=p["velocity"], end_time=32.05,
                        wall_friction=0.0)
