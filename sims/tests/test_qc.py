@@ -1,10 +1,12 @@
 """Regression cases for Engine cycle diagnostics and native T01 CSV evidence."""
 
 import csv
+import gzip
 import tempfile
 import unittest
 from pathlib import Path
 
+from sims.history import export_history
 from sims.qc import evaluate, log_failure, read_history
 
 
@@ -41,6 +43,45 @@ class QualityGates(unittest.TestCase):
         self.assertAlmostEqual(result["part_he_ratio"], 4 / 80)
         self.assertAlmostEqual(result["energy_error"], 0.015)
         self.assertAlmostEqual(result["dt_drop"], 2)
+
+    def test_native_e01_mid_history(self):
+        # Byte-for-byte copy, including the converter's non-UTF-8 title padding.
+        fixture = Path(__file__).parent / "fixtures" / "E01_midT01.csv.gz"
+        raw = gzip.decompress(fixture.read_bytes())
+        self.assertIn(b"\x8fqV", raw)
+        self.history.write_bytes(raw)
+        rows = read_history(self.history)
+        self.assertEqual(len(rows), 481)
+        self.assertEqual(rows[0]["DATABASE_HISTORY_NODE 2449 VZ"], -11.5)
+        self.assertAlmostEqual(rows[-1]["TH-INTER 1 CONTACT FNZ"], 196.3071)
+        result = evaluate(self.run_dir)
+        self.assertTrue(result["passed"], result)
+        self.assertAlmostEqual(result["part_he_ratio"], 0.9602423 / 6497.548)
+        stats = export_history(self.run_dir / "case.k", {
+            "params": {"mass": 100, "velocity": 11.5, "end_time": 24.05},
+            "history_ms": 0.05,
+        })
+        self.assertEqual(stats["velocity_source"], "DATABASE_HISTORY_NODE 2449 VZ")
+        self.assertAlmostEqual(stats["final_vz_m_s"], 0.6060218)
+        self.assertAlmostEqual(stats["peak_force_kN"], 115.347914, places=5)
+
+    def test_bom_and_ambiguous_native_labels(self):
+        self.history.write_bytes(HISTORY.encode("utf-8-sig"))
+        self.assertIn("time", read_history(self.history)[0])
+        self.history.write_bytes(
+            b'"time","DATABASE_HISTORY_NODE 7 VZ   abc","DATABASE_HISTORY_NODE 7 VZ   \x8f",\r\n')
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            read_history(self.history)
+
+    def test_contact_ids_and_embedded_padding_bytes(self):
+        self.history.write_bytes(
+            b'"time","TH-INTER   1 CONTACT   FNZ   \x8f\r ",'
+            b'"TH-INTER  2 CONTACT_OPTION_SURFACE_TO_SURFACE   FNZ    /r\x7f ",\r\n'
+            b'0,1,2\r\n')
+        self.assertEqual(read_history(self.history), [{
+            "time": 0, "TH-INTER 1 CONTACT FNZ": 1,
+            "TH-INTER 2 CONTACT_OPTION_SURFACE_TO_SURFACE FNZ": 2,
+        }])
 
     def test_transient_history_failures_are_not_masked_by_recovery(self):
         self.history.write_text(HISTORY.replace("35,5,-8,2,0.0008", "26,5,-8,5,0.0001"))

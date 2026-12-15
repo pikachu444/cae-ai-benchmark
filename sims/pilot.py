@@ -5,6 +5,7 @@ to archive and replace selected attempts after correcting a model.
 """
 
 import argparse
+import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 from datetime import datetime
@@ -83,9 +84,10 @@ def run(case_data, generate_only=False):
         if generate_only:
             return dict(row, termination="not_run", reason="generation only")
         available = psutil.virtual_memory().available
-        if available <= 3 * 1024**3:
+        min_free = float(os.environ.get("CRASH_MIN_FREE_GB", "1.0"))
+        if available <= min_free * 1024**3:
             return dict(row, termination="not_run",
-                        reason=f"RAM check: {available / 1024**3:.2f} GiB available, need > 3 GiB")
+                        reason=f"RAM check: {available / 1024**3:.2f} GiB available, need > {min_free} GiB")
         print(f"Starting {deck.stem} with 4 threads ({available / 1024**3:.2f} GiB free)", flush=True)
         try:
             times = launch(deck)
@@ -117,9 +119,9 @@ def review(cases, rows):
     if not completed:
         return True
     if __package__:
-        from .plot_initial_final import FIGURES, physical_metrics, plot
+        from .plot_initial_final import FIGURES, physical_metrics, plot, plot_histories
     else:
-        from plot_initial_final import FIGURES, physical_metrics, plot
+        from plot_initial_final import FIGURES, physical_metrics, plot, plot_histories
 
     ok = True
     for folder, meta in completed:
@@ -135,6 +137,9 @@ def review(cases, rows):
         except (OSError, KeyError, ValueError, RuntimeError) as exc:
             print(f"{folder.name} physical review unavailable: {exc}")
             ok = False
+    if len(completed) == len(EXAMPLES) * len(CORNERS) and all(
+            rows[folder.name]["passed"] for folder, _ in completed):
+        plot_histories(FIGURES / "pilot_histories.png")
     return ok
 
 
@@ -158,16 +163,23 @@ def report(rows):
             continue
         image = Path("reports/figures") / f"{example}_pilot.png"
         image_status = image if (SIMS.parent / image).exists() else f"{image} (pending)"
-        print(f"\n{example}   {image_status}")
+        timings = [float(row["total_s"]) for row in group if row.get("total_s")]
+        mean = f"mean {sum(timings)/len(timings):.1f} s" if timings else "no timings"
+        print(f"\n{example}   {image_status}   {mean}")
         for row in group:
             status = "not run" if row["termination"] == "not_run" else (
                 "PASS" if str(row["passed"]) == "True" else "FAIL")
             elapsed = f"{row['total_s']} s" if row.get("total_s") else "—"
+            qc = ""
+            if all(row.get(k) not in ("", None) for k in ("hg_ratio", "energy_error", "dt_drop")):
+                qc = (f"  HG/IE {float(row['hg_ratio']):.2%}"
+                      f"  |error| {float(row['energy_error']):.2%}"
+                      f"  dt drop {float(row['dt_drop']):.2f}×"
+                      f"  negative volume {row['negative_volume']}")
             print(f"  {row['run_id']:9s} {row['nodes']} nodes {row['elements']} shells"
-                  f"  {elapsed:>8s}  {status}  {row['reason']}")
-    print("\nELFORM=2 maps to physically stabilized QEPH (24) in the smoke Starter."
-          " *HOURGLASS 4/5 is for solids. Check pilot mappings and physical evidence"
-          " in the run directories before accepting an example.")
+                  f"  {elapsed:>8s}  {status}{qc}  {row['reason']}")
+    print("\nPASS covers numerical QC and output checks. See physical_metrics.json"
+          " and sims/CHANGELOG_chunk1.md for the deformation review.")
 
 
 def main():

@@ -97,10 +97,11 @@ class Model:
         r = 30 if self.example.startswith("E02") else 25
         gap = (1 + self.params["thickness"]) / 2 + 0.25
         z0 = 200 + r*tan(a) + gap/cos(a)
-        # Extend along the incline so a bending round tube stays under the wall.
-        half = 160 if angle else 56
+        # The bending tube can sweep its length plus the rim radius in +X.
+        # At 30 degrees 296 mm along the incline still covers 256 mm in X.
+        reach = 296 if angle else 56
         rows = [[self.node(2, (u*cos(a), y, z0 + u*sin(a)))
-                 for u in range(-half, half+1, 4)] for y in range(-56, 57, 4)]
+                 for u in range(-56, reach+1, 4)] for y in range(-56, 57, 4)]
         self.grid(2, rows)
 
     def hat(self, length, crown, height, flange):
@@ -157,7 +158,7 @@ class Model:
         a, b, c, d = np.asarray(self.nodes)[elems-1].transpose(1, 0, 2)
         return float(np.linalg.norm(np.cross(c-a, d-b), axis=1).sum() / 2)
 
-    def write(self, out_dir, *, mass, velocity, end_time):
+    def write(self, out_dir, *, mass, velocity, end_time, wall_friction=None):
         if len(self.nodes) >= 30000:
             raise ValueError("Model exceeds the node budget")
         p = self.params
@@ -192,10 +193,17 @@ class Model:
             lines.extend(node_set(1, self.fixed))
             lines.extend(["*BOUNDARY_SPC_SET", card(1, 0, 1, 1, 1, 1, 1, 1)])
         lines.extend(node_set(2, self.parts[2]))
+        # SSTYP 5 includes every part. With a separate wall interface use
+        # SSTYP 3 (part ID) to avoid applying both contacts to the same pair.
+        scope = card(0, 0, 5) if wall_friction is None else card(1, 0, 3)
+        scales = card(1, 1, 0, 0, 1, 1, 1, 1)
         lines.extend(["*INITIAL_VELOCITY", card(2), card(0, 0, -velocity),
-                      "*CONTACT_AUTOMATIC_SINGLE_SURFACE", card(0, 0, 5),
-                      card(p["friction"], p["friction"]), card(1, 1, 0, 0, 1, 1, 1, 1),
-                      "*END"])
+                      "*CONTACT_AUTOMATIC_SINGLE_SURFACE", scope,
+                      card(p["friction"], p["friction"]), scales])
+        if wall_friction is not None:
+            lines.extend(["*CONTACT_AUTOMATIC_SURFACE_TO_SURFACE", card(1, 2, 3, 3),
+                          card(wall_friction, wall_friction), scales])
+        lines.append("*END")
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         deck = out / f"{p['run_id']}.k"
@@ -209,5 +217,7 @@ class Model:
             "impactor_node": self.parts[2][0], "elform": 2, "nip": 5,
             "expected_opencourant_ishell": 24, "animation_ms": 0.5, "history_ms": 0.05,
         }
+        if wall_friction is not None:
+            meta["params"]["wall_friction"] = wall_friction
         deck.with_suffix(".json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
         return deck

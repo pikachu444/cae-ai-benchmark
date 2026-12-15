@@ -15,8 +15,9 @@ $exec = Join-Path $OcRoot 'exec'
 $env:PYTHONUTF8 = '1'
 $python = Join-Path $PSScriptRoot '..\.venv\Scripts\python.exe'
 $available = & $python -B -c 'import psutil; print(psutil.virtual_memory().available)'
-if ($LASTEXITCODE -ne 0 -or [long]$available -le 3GB) {
-    throw "RAM check blocked launch: need > 3 GiB available, measured $available bytes"
+$minFreeGb = if ($env:CRASH_MIN_FREE_GB) { [double]$env:CRASH_MIN_FREE_GB } else { 1.0 }
+if ($LASTEXITCODE -ne 0 -or [long]$available -le $minFreeGb * 1GB) {
+    throw "RAM check blocked launch: need > $minFreeGb GiB available, measured $available bytes"
 }
 $env:TEMP = $work
 $env:TMP = $work

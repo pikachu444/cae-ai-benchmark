@@ -1,0 +1,5 @@
+run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason
+E02_mid,normal,0.0,0.00011799372327994599,0.1314275153435893,1.7680434158942446,False,energy_error=0.131428 (limit < 0.05)
+E02_high,normal,0.0,9.851529405010396e-05,0.306,1.6085141903171953,False,energy_error=0.306 (limit < 0.05)
+E02_mid,normal,0.0,0.0001168084027764804,0.0030191831952023776,1.5854383989753615,False,"Physical review: smooth wall at 11.5 m/s approached fixed rim (over 198 mm stroke), still descending at end"
+E02_high,normal,0.0,7.097848371847795e-05,0.004208195559112154,1.624789207419899,False,"Physical review: smooth wall at 11.5 m/s approached fixed rim (over 198 mm stroke), still descending at end"

@@ -19,11 +19,21 @@ _FAILURE_FIELDS = (
 _FAILURE_LOCK = Lock()
 
 
+def _history_label(field: str) -> str:
+    # th_to_csv can leave non-text bytes after the padded variable token.
+    # Keep the facility, ID and variable, especially VZ for rigid bodies.
+    label = " ".join(field.split())
+    match = re.match(r"(?:DATABASE_HISTORY_NODE \d+|TH-INTER \d+ CONTACT\w*) \w+\b", label)
+    return match[0] if match else label
+
+
 def read_history(path: Path) -> list[dict[str, float]]:
     """Read th_to_csv output, collapsing space padding in part/variable names."""
-    with Path(path).open(newline="", encoding="utf-8-sig") as source:
+    with Path(path).open(newline="", encoding="latin-1") as source:
+        if source.read(3) != "\xef\xbb\xbf":
+            source.seek(0)
         reader = csv.reader(source, strict=True)
-        names = [" ".join(name.split()) for name in next(reader, [])]
+        names = [_history_label(name) for name in next(reader, [])]
         # The native converter adds an extra comma to the header only.
         if names and not names[-1]:
             names.pop()
@@ -113,7 +123,7 @@ def evaluate(run_dir: Path) -> dict:
         return dict(result, passed=False, reason=f"expected one Engine output, found {len(outputs)}")
     output = outputs[0]
     try:
-        text = output.read_text(encoding="utf-8", errors="replace")
+        text = output.read_text(encoding="latin-1")
         normal = re.search(r"^\s*NORMAL TERMINATION\s*$", text, re.MULTILINE)
         result["termination"] = "normal" if normal else "abnormal"
         if not normal:

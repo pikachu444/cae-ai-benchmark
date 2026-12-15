@@ -13,8 +13,8 @@ else:
 def check_mapping(deck, meta):
     """Check effective settings in Starter and sample periods in the Engine deck."""
     stem = deck.with_suffix("")
-    starter = deck.with_name(stem.name + "_0000.out").read_text(errors="replace")
-    engine = deck.with_name(stem.name + "_0001.rad").read_text(errors="replace")
+    starter = deck.with_name(stem.name + "_0000.out").read_text(encoding="latin-1")
+    engine = deck.with_name(stem.name + "_0001.rad").read_text(encoding="latin-1")
     for name in ("/ANIM/DT", "/ANIM/ELEM", "/TFILE", "/TH/NODE",
                  "/RBODY", "/INTER/TYPE25", "/MAT/LAW36"):
         if name not in starter:
@@ -23,6 +23,16 @@ def check_mapping(deck, meta):
         match = re.search(r"^\s*" + label + r"[. ]*=\s*(\d+)", starter, re.M)
         if not match or int(match[1]) != value:
             raise ValueError(f"Expected {label} = {value} in Starter")
+    if "wall_friction" in meta["params"]:
+        # Starter repeats its interface listing. Check the two actual pairs
+        # in one listing, so a duplicated self-contact cannot stand in for the wall.
+        types = re.findall(r"^\s*CONTACT TYPES .*?\s+(\d+)\s*$", starter, re.M)
+        friction = re.findall(r"^\s*FRICTION FACTOR[. ]+(\S+)", starter, re.M)
+        expected = [meta["params"][key] for key in ("friction", "wall_friction")]
+        if types[:2] != ["1", "2"] or len(friction) < 2 or not all(
+                isclose(float(actual), target, rel_tol=1e-6)
+                for actual, target in zip(friction[:2], expected)):
+            raise ValueError("Expected separate tube and wall contacts with specified friction")
     for card, dt in (("/ANIM/DT", meta["animation_ms"]), ("/TFILE/4", meta["history_ms"])):
         match = re.search(r"^" + card + r"[ \t]*\n([^\n]+)", engine, re.M)
         if not match or not isclose(float(match[1].split()[-1]), dt):
@@ -33,7 +43,7 @@ def check_mapping(deck, meta):
     n = int(meta["params"]["end_time"] / period) + 1
     for i in range(n):
         path = deck.with_name(f"{deck.stem}A{i+1:03d}.vtk")
-        with path.open(encoding="ascii") as frame:
+        with path.open(encoding="latin-1") as frame:
             # anim_to_vtk emits FIELD FieldData, then TIME and its value.
             header = [frame.readline().strip() for _ in range(7)]
         if not header[5].startswith("TIME ") or abs(float(header[6]) - i*period) > 0.005:

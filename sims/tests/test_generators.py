@@ -106,6 +106,16 @@ class TestGenerators(unittest.TestCase):
         self.assertAlmostEqual(fields(cards["*INITIAL_VELOCITY"][0][1])[2], -p["velocity"])
         contact = cards["*CONTACT_AUTOMATIC_SINGLE_SURFACE"][0]
         self.assertAlmostEqual(fields(contact[1])[0], p["friction"])
+        if name.startswith("E02"):
+            self.assertEqual(fields(contact[0]), [1, 0, 3])
+            wall, = cards["*CONTACT_AUTOMATIC_SURFACE_TO_SURFACE"]
+            self.assertEqual(fields(wall[0]), [1, 2, 3, 3])
+            self.assertEqual(fields(wall[1]), [0, 0])
+            self.assertEqual(p["wall_friction"], 0)
+            self.assertLess(p["velocity"] * p["end_time"], 200)
+        else:
+            self.assertEqual(fields(contact[0]), [0, 0, 5])
+            self.assertNotIn("*CONTACT_AUTOMATIC_SURFACE_TO_SURFACE", cards)
         for keyword, dt in (("*DATABASE_BINARY_D3PLOT", 0.5), ("*DATABASE_GLSTAT", 0.05)):
             self.assertEqual(fields(cards[keyword][0][0])[0], dt)
 
@@ -140,6 +150,8 @@ class TestGenerators(unittest.TestCase):
             if name.startswith("E02"):
                 slope = np.ptp(tool[:, 2]) / np.ptp(tool[:, 0])
                 self.assertAlmostEqual(np.degrees(np.arctan(slope)), p["angle"], places=5)
+                if p["angle"]:
+                    self.assertGreater(tool[:, 0].max(), 230)
             if name.startswith("E05"):
                 z = body[:, 2]
                 nominal = 25 * (1 + (p["taper_ratio"] - 1) * z / 200)

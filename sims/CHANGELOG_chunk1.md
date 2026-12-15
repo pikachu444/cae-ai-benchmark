@@ -1,6 +1,137 @@
 # E01–E05 pilot record
 
-## 2026-12-15 · Inputs generated, native pilots pending
+## 2026-12-15 · Chunk 1b completed
+
+**15/15 final pilots passed numerical QC and showed the expected modes.**
+Mean runtime was **46.6 s per run**, including Starter, Engine and conversion.
+Engine alone averaged 37.2 s. These are elapsed times per pilot, excluding
+queueing, plotting and superseded attempts. See the [full-precision CSV](pilot_summary.csv)
+and [force, velocity and energy curves](../reports/figures/pilot_histories.png).
+
+All 15 Engines terminated normally. Each had zero global hourglass/internal
+energy, no reported negative volume and no lost specimen shells. The maximum
+absolute energy error was 3.10% (limit 5%), and the largest initial/minimum
+time-step ratio was 2.46 (limit 10). The separate HE column reports final
+part damping divided by internal energy. IE/KE₀ is final internal energy
+as a share of initial kinetic energy. Positive tool velocity points upward.
+
+| Pilot | Nodes | Shells | Starter s | Engine s | Total s | HE % | Error % | Δt ratio | Peak kN | IE/KE₀ % | Final m/s | QC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| E01_low | 3289 | 3184 | 2.2 | 43.3 | 54.3 | 0.0152 | 1.800 | 1.61 | 80.8 | 97.5 | +0.765 | Pass |
+| E01_mid | 3289 | 3184 | 1.8 | 52.2 | 60.9 | 0.0148 | 1.600 | 2.33 | 115.3 | 98.3 | +0.606 | Pass |
+| E01_high | 3289 | 3184 | 2.1 | 84.7 | 95.9 | 0.0153 | 1.325 | 2.46 | 192.4 | 98.3 | +1.051 | Pass |
+| E02_low | 3289 | 3184 | 1.9 | 42.6 | 53.4 | 0.0025 | 0.134 | 1.46 | 97.4 | 99.4 | +0.564 | Pass |
+| E02_mid | 5029 | 4864 | 1.9 | 50.7 | 65.1 | 0.0088 | 0.417 | 1.54 | 49.4 | 81.9 | −3.357 | Pass |
+| E02_high | 5029 | 4864 | 1.9 | 42.5 | 54.4 | 0.0051 | 0.443 | 1.58 | 35.7 | 84.0 | −3.155 | Pass |
+| E03_low | 5650 | 5432 | 1.9 | 19.8 | 28.2 | 0.0186 | 2.618 | 1.34 | 12.6 | 97.3 | +0.076 | Pass |
+| E03_mid | 6160 | 5927 | 2.4 | 20.6 | 30.4 | 0.0091 | 3.100 | 1.34 | 19.6 | 96.0 | +0.788 | Pass |
+| E03_high | 6670 | 6422 | 2.4 | 22.7 | 31.6 | 0.0195 | 2.900 | 1.31 | 24.1 | 95.7 | +1.149 | Pass |
+| E04_low | 6162 | 6009 | 2.2 | 13.3 | 19.0 | 0.0095 | 0.339 | 1.08 | 15.7 | 78.5 | +3.637 | Pass |
+| E04_mid | 6642 | 6489 | 2.1 | 16.9 | 23.1 | 0.0087 | 1.000 | 1.12 | 21.7 | 79.1 | +4.383 | Pass |
+| E04_high | 6954 | 6801 | 2.4 | 17.2 | 23.6 | 0.0081 | 0.900 | 1.11 | 30.8 | 87.0 | +4.081 | Pass |
+| E05_low | 3289 | 3184 | 2.3 | 53.6 | 62.7 | 0.0158 | 1.100 | 1.75 | 63.3 | 98.4 | +0.730 | Pass |
+| E05_mid | 3289 | 3184 | 2.4 | 45.2 | 55.3 | 0.0100 | 0.700 | 1.51 | 83.3 | 99.1 | +0.591 | Pass |
+| E05_high | 3289 | 3184 | 1.9 | 33.1 | 41.1 | 0.0285 | 3.100 | 1.45 | 149.4 | 96.1 | +1.015 | Pass |
+
+### Physical review
+
+Measurements below follow low, mid, high order. The linked images show the
+initial and last sampled specimen on a common scale within each image.
+The 0.5 ms animation samples describe shapes. The 0.05 ms histories give
+forces and energy. Each run directory contains `physical_metrics.json` and
+`history.csv`.
+
+- **[E01 · square tube](../reports/figures/E01_square_tube_axial_pilot.png) · 70.4 s mean.**
+  Progressive folding started within 10 mm of the struck rim. The tubes
+  shortened 38.4, 94.6 and 153.5 mm with at most 0.11 mm final ring-center
+  drift. Four, six and eight radial extrema correspond to about two, three
+  and four folds, with some asymmetric folding at mid. Initial peaks of
+  80.8, 115.3 and 162.6 kN gave way to oscillating plateaus averaging 38.7,
+  71.0 and 101.8 kN (2–6 ms for low, 2–12 ms otherwise). High reached
+  192.4 kN at 18.55 ms during densification. Maximum tool travel was
+  154.6 mm, clear of the base. All three tools rebounded.
+- **[E02 · round tube](../reports/figures/E02_round_tube_oblique_pilot.png) · 57.6 s mean.**
+  At 0° the tube folded axially by 63.2 mm with less than 0.01 mm ring
+  drift. Repeated force peaks ended in rebound. At 15° and 30° the tubes
+  bent globally, with 138.9 and 113.0 mm lateral tip motion. The thicker
+  30° tube bent near the base. Force peaked at 2.60 and 2.75 ms, then
+  relaxed under continued loading. Both walls were still descending at
+  the time limit, with 17.7% and 15.6% of initial KE remaining. Travel
+  reached 112.5 and 119.1 mm. Every frame retained at least 16 mm of
+  projected wall coverage beyond the tube. These corners also vary
+  thickness and self-friction, so they cannot isolate an angle threshold.
+- **[E03 · hat beam](../reports/figures/E03_hat_beam_3pt_bend_pilot.png) · 30.1 s mean.**
+  Initial force peaks at 0.10–0.15 ms settled into sustained bending loads.
+  A plastic hinge formed within 2 mm of midspan in all cases. Maximum
+  outer-layer plastic strains there were 0.415, 0.530 and 0.381, versus
+  at most 0.085 outside the striker footprint. Peak flange sag was 27.1,
+  31.4 and 37.5 mm. Both flanges spanned both rollers in every frame,
+  with at least 44.2 mm overhang. Estimated roller-axis gaps stayed
+  between −0.14 and +0.17 mm after nominal shell thickness correction.
+- **[E04 · clamped plate](../reports/figures/E04_plate_ball_impact_pilot.png) · 21.9 s mean.**
+  Dome-shaped dents centered near the intended offsets reached 16.1, 16.9
+  and 17.2 mm, then recovered to 10.7, 13.5 and 15.0 mm. Mean depth fell
+  from the axis to one and two ball radii in all cases. Force peaked at
+  2.2–3.3 ms and returned to zero as the balls rebounded. Final sampled
+  ball clearances were 3.4, 9.0 and 11.2 mm. No ball passed through the
+  plate. The model has no damage law and cannot establish a real material's
+  perforation threshold.
+- **[E05 · grooved tube](../reports/figures/E05_tube_shape_variants_pilot.png) · 53.0 s mean.**
+  At 0.5 ms the strongest plasticity lay 2, 22 and 34 mm from the struck
+  end. Low began at the small end where the groove starts, with its center
+  12 mm down. Mid and high localized within 2 mm of the 24 and 36 mm
+  groove centers. Repeated force peaks accompanied 93.9, 62.7 and 38.4 mm
+  of shortening. The thicker high case reached 149.4 kN and reversed
+  earliest. All three tools rebounded.
+
+### Corrections and evidence
+
+1. The converter left stray bytes after padded node and interface labels,
+   including `8f 71 56` in E01_mid. Latin-1 preserves every byte and the
+   parser keeps the facility, ID and variable while discarding the suffix.
+   It retains strict column counts, unique labels and finite-value checks.
+   [The compressed fixture](tests/fixtures/E01_midT01.csv.gz) reproduces
+   the original 481 samples. Reprocessing the existing 52.2 s Engine run
+   recovered node 2449 VZ and a 115.35 kN peak without a new solve.
+   The [original read failure](E01_square_tube_axial/failed.csv) remains logged.
+2. The first E02 model used the same friction for wall sliding and tube
+   self-contact. At 15° and 30° the native energy errors reached 13.14%
+   and 30.60%. Friction accounted for 741.5 and 1716.1 J. Including contact
+   in a separate balance left under 0.08% residual, consistent with the
+   [native error definition](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/computation_checks_r.htm).
+   The original 5% gate remains unchanged. To study normal wall loading
+   without tangential dragging, all three angles now use an ideal smooth
+   [surface-to-surface tool contact](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/contact_automatic_surface_to_surface_lsdyna_r.htm)
+   and [single-surface self-contact](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/contact_automatic_single_surface_lsdyna_r.htm)
+   on the tube alone (μ = 0.1, 0.2, 0.3). Starter confirmed two TYPE25
+   interfaces and the intended coefficients. Extended the inclined platen
+   upslope to cover the swept tube. These results apply to a smooth wall.
+3. The 11.5 m/s smooth fixture passed numerical QC but approached the fixed
+   rim after 199.8 and 198.4 mm of travel at 15° and 30°. The tools were
+   still descending at 7.56 and 5.88 m/s. Reran all angles with the same
+   85 kg mass at 8 m/s (2720 J), bounding free travel to 176.4 mm over
+   22.05 ms. [Rejected E02 attempts](E02_round_tube_oblique/failed.csv)
+   retain the measured values. Timestamped directories under the E02
+   pilot folder preserve both earlier sets, including their axial controls.
+4. All final Starter files reported zero errors. No required keyword was
+   rejected. Deformable LAW36 shells resolved to QEPH (24) with five points.
+   Warning 1084 switched rigid LAW1 tool shells to global integration.
+   Verified the Engine decks, sample times and initial KE. Rigid part mass
+   and momentum channels were zero, so the guided tool reaction uses
+   mass times ΔVZ/Δt on the tracked node. The plots use
+   [mid-layer EPSP and separate QEPH part damping](https://help.altair.com/hwsolvers/rad/topics/solvers/rad/faq_rad_post_processing_r.htm).
+   Physical shell selection excludes zero-ID rigid display links, which can
+   reuse a roller's part ID. Some local tube strains exceed the last
+   tabulated flow point (0.60). Interpret these as qualitative pilot modes
+   with illustrative material data.
+
+Ran with `--jobs 2` and four threads per solver. With about 1 GiB available,
+the default check initially deferred launches. The cached E01_mid Engine
+reported 58 MB and Starter 201 MB. This batch used a process-local
+`CRASH_MIN_FREE_GB=0.75` with both checks enabled. The default remains
+1.0 GiB. A final `sims/pilot.py --jobs 2` pass reused all 15 attempts.
+
+## 2026-12-15 · Chunk 1 before native pilots
 
 All 15 decks and metadata files were generated. Windows reported about 1 GiB
 available on repeated checks, below the required launch threshold of more

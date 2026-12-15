@@ -1,0 +1,2 @@
+run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason
+E01_mid,normal,,,0.016,2.329331732693077,False,time history: 'utf-8' codec can't decode byte 0x8f in position 1373: invalid start byte; 'utf-8' codec can't decode byte 0x8f in position 1373: invalid start byte

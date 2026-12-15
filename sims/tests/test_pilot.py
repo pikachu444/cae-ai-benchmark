@@ -1,6 +1,7 @@
 """Exercise the launch boundary and sampled-output checks without running a solver."""
 
 import csv
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -19,6 +20,7 @@ class TestPilot(unittest.TestCase):
         self.meta = {"params": {"velocity": 10, "mass": 2, "end_time": 0.15},
                      "animation_ms": 0.5, "history_ms": 0.05}
 
+    @patch.dict(os.environ, CRASH_MIN_FREE_GB="3")
     def test_unstarted_cases_remain_retryable(self):
         with patch.object(pilot, "SIMS", self.root), patch.object(pilot, "launch") as launch, \
                 patch.object(pilot.psutil, "virtual_memory") as ram:
@@ -83,6 +85,13 @@ class TestPilot(unittest.TestCase):
         engine.write_text("/ANIM/DT\n0 0.5\n/ANIM/ELEM/EPSP\n/TFILE/4\n0.05\n")
         vtk = self.root / "sampleA001.vtk"
         vtk.write_text("\n"*5 + "TIME 1 1 double\n0\n")
+        check_mapping(self.deck, self.meta)
+        self.meta["params"].update(friction=0.2, wall_friction=0.0)
+        with self.assertRaisesRegex(ValueError, "separate tube and wall"):
+            check_mapping(self.deck, self.meta)
+        with (self.root / "sample_0000.out").open("a") as starter:
+            starter.write("CONTACT TYPES (1:S1/S1;2:S1/S2;3:N/S  . . . 1\nFRICTION FACTOR . . . 0.2\n"
+                          "CONTACT TYPES (1:S1/S1;2:S1/S2;3:N/S  . . . 2\nFRICTION FACTOR . . . 0.0\n")
         check_mapping(self.deck, self.meta)
         vtk.write_text("\n"*5 + "TIME 1 1 double\n0.5\n")
         with self.assertRaisesRegex(ValueError, "animation time"):

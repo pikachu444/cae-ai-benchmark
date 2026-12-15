@@ -23,6 +23,11 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import Normalize
 from matplotlib.figure import Figure
 
+if __package__:
+    from .inspect_pilots import inspect
+else:
+    from inspect_pilots import inspect
+
 
 EXAMPLES = {
     "E01": ("E01_square_tube_axial", "Axial crush of a square tube"),
@@ -147,17 +152,20 @@ def physical_metrics(run_dir: Path) -> dict:
         def radii(ring):
             return np.linalg.norm(ring - ring.mean(axis=0), axis=1)
 
-        profile = []
+        profile, drift = [], []
         for level in np.unique(z):
             ring = z == level
+            drift.append(float(np.linalg.norm(displacement[ring, :2].mean(axis=0))))
             delta = radii(end.points[ring]) - radii(initial[ring])
             profile.append(float(np.sqrt(np.mean(delta**2))))
+        result["max_ring_lateral_mm"] = max(drift)
         result["ring_lobes_est"] = sum(
             b > max(a, params["thickness"]) and b >= c
             for a, b, c in zip(profile, profile[1:], profile[2:])
         )
     else:
         raise ValueError(f"Unknown example {code}")
+    result.update(inspect(code, paths, start, end, params, STRAIN))
     return result
 
 
@@ -166,6 +174,9 @@ def plot(code, run_dir, output):
     params = metadata["params"]
     subtitle = "     ".join(f"{name} {params[key]:g}{unit}"
                             for key, (name, unit) in PARAMS.items() if key in params)
+    if "wall_friction" in params:
+        subtitle = subtitle.replace("Friction", "Tube friction")
+        subtitle += f"     Wall friction {params['wall_friction']:g}"
     peak = max(float(mesh.cell_data[STRAIN].max()) for _, mesh in frames)
     if peak <= 0:
         raise ValueError(f"No plastic deformation in {run_dir}")
@@ -187,7 +198,8 @@ def plot(code, run_dir, output):
         ax = fig.add_axes([x - width / 3840, 180 / canvas, width / 1920, height / canvas])
         ax.imshow(image)
         ax.set_axis_off()
-    fig.text(0.5, 124 / canvas, "Equivalent plastic strain (%)", ha="center", size=11, color=ink)
+    fig.text(0.5, 124 / canvas, "Mid-layer equivalent plastic strain (%)",
+             ha="center", size=11, color=ink)
     bar = fig.colorbar(None, cax=fig.add_axes([0.24, 79 / canvas, 0.52, 20 / canvas]),
                        norm=Normalize(0, 100 * peak), cmap=CMAP, orientation="horizontal",
                        ticks=np.linspace(0, 100 * peak, 6), format="%.3g")
@@ -196,6 +208,38 @@ def plot(code, run_dir, output):
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output)
     print(f"{run_dir.name}   {frames[-1][0]:.3f} ms   peak strain {peak:.4g}   {output}")
+
+
+def plot_histories(output):
+    """Compare all corners on the native TH clock without smoothing the force."""
+    fig = Figure(figsize=(13, 12), dpi=145)
+    FigureCanvasAgg(fig)
+    axes = fig.subplots(5, 3, sharex="row")
+    fig.subplots_adjust(left=.096, right=.98, bottom=.065, top=.895, hspace=.37, wspace=.23)
+    ink = "#152e43"
+    fig.text(.045, .956, "Pilot impact histories", fontsize=19, weight="bold", color=ink)
+    fig.text(.045, .929, "Time in ms   ·   +Z points upward   ·   Force from change in tool momentum over each 0.05 ms interval",
+             fontsize=10, color="#435f70")
+    for ax, title in zip(axes[0], ("Tool force (kN)", "Tool velocity (m/s)", "Internal energy / initial KE (%)")):
+        ax.set_title(title, pad=12, fontsize=12, color=ink)
+    for row, (code, (example, _)) in zip(axes, EXAMPLES.items()):
+        row[0].set_ylabel(code, rotation=0, labelpad=23, fontsize=12, weight="bold", color=ink)
+        for corner, color in zip(("low", "mid", "high"), ("#137c77", "#3154ae", "#c04b1c")):
+            path = SIMS / example / "pilot" / f"{code}_{corner}" / "history.csv"
+            t, v, force, ie, ke = np.loadtxt(path, delimiter=",", skiprows=1,
+                                             usecols=range(5), unpack=True)
+            for ax, y in zip(row, (force, v, 100*ie/ke[0])):
+                ax.plot(t, y, lw=1.25, color=color, label=corner.capitalize())
+        row[2].set_ylim(-2, 105)
+        for ax in row:
+            ax.set_xlim(left=0)
+            ax.spines[:].set_visible(False)
+            ax.tick_params(colors="#435f70", labelsize=9, length=0, pad=4)
+            ax.grid(axis="y", color="#dce5ea", linewidth=.7)
+            ax.axhline(0, color="#98aeb9", linewidth=.8, zorder=0)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), ncol=3, frameon=False,
+               loc="upper right", bbox_to_anchor=(.98, .985))
+    fig.savefig(output)
 
 
 def main():
