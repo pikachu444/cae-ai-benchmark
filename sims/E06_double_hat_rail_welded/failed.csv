@@ -1,0 +1,2 @@
+run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason
+E06_high,normal,0.0,0.03587804846671404,0.209,2.2023593466424685,False,energy_error=0.209 (limit < 0.05)

@@ -1,0 +1,4 @@
+run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason
+E09_mid,normal,0.0,0.0022673496418955694,0.08714897539327268,1.5086086995057852,False,energy_error=0.087149 (limit < 0.05)
+E09_mid,normal,0.0,0.0028632129280171904,0.068,1.182602874828782,False,energy_error=0.068 (limit < 0.05)
+E09_mid,normal,0.0,0.0027791863712683875,0.05809666912848365,1.189919965390439,False,energy_error=0.0580967 (limit < 0.05)

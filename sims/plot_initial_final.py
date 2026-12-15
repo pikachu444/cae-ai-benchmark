@@ -1,4 +1,4 @@
-"""Render the first and last pilot animations. Run without arguments for E01–E05.
+"""Render the first and last pilot animations. Run without arguments for E01–E10.
 
 Example: python sims/plot_initial_final.py E02 --corner low
 """
@@ -20,8 +20,10 @@ import numpy as np
 import pyvista as pv
 from matplotlib import colormaps
 from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.colors import Normalize
+from matplotlib.collections import LineCollection
+from matplotlib.colors import Normalize, to_rgb
 from matplotlib.figure import Figure
+from matplotlib.patches import Patch
 
 if __package__:
     from .inspect_pilots import inspect
@@ -35,6 +37,11 @@ EXAMPLES = {
     "E03": ("E03_hat_beam_3pt_bend", "Three-point bending of a hat beam"),
     "E04": ("E04_plate_ball_impact", "Ball impact on a clamped plate"),
     "E05": ("E05_tube_shape_variants", "Crush of a grooved tube"),
+    "E06": ("E06_double_hat_rail_welded", "Axial crush of a welded double-hat rail"),
+    "E07": ("E07_bumper_crashbox", "Bumper and crash boxes under barrier impact"),
+    "E08": ("E08_door_side_pole", "Side-pole impact on a door assembly"),
+    "E09": ("E09_battery_underbody", "Bollard impact on a battery enclosure"),
+    "E10": ("E10_simple_front_end", "Full-width impact on a front-end assembly"),
 }
 PARAMS = {
     "thickness": ("Thickness", " mm"), "angle": ("Angle", "°"),
@@ -45,25 +52,34 @@ PARAMS = {
 }
 STRAIN = "2DELEM_Plastic_Strain"
 CMAP = colormaps["viridis"]
+PART_COLORS = ("#147d84", "#cc6328", "#4364ae", "#875791", "#4a873b", "#bd4770", "#8b6415")
 
 
-def read_frame(path):
+def read_frame(path, part_ids=(1,)):
     grid = pv.read(path)
     # anim_to_vtk already writes displaced points. Some wall graphics have
     # PART_ID=1 too but no physical element ID.
     cells = grid.cell_data
-    shell = grid.extract_cells(
-        (cells["PART_ID"] == 1) & (cells["ELEMENT_ID"] > 0) & (cells["EROSION_STATUS"] == 1)
-    )
+    shell = grid.extract_cells(np.isin(cells["PART_ID"], part_ids)
+                               & (grid.celltypes == pv.CellType.QUAD)
+                               & (cells["ELEMENT_ID"] > 0) & (cells["EROSION_STATUS"] == 1))
     if not shell.n_cells or not np.isfinite(shell.cell_data[STRAIN]).all():
         raise ValueError(f"Missing active shells or invalid plastic strain in {path}")
     return float(grid.field_data["TIME"][0]), shell
 
 
-def render_views(code, frames, peak, width, height):
+def render_views(code, frames, peak, width, height, colors=None):
     """Use one orthographic camera fitted to both meshes, preserving motion and scale."""
+    if code == "E09":
+        # The outer tray otherwise hides every module. Cut through the front
+        # cross member and retain the struck center of the floor in both views.
+        frames = [(t, mesh.clip(normal="y", origin=(0, -25, 0), invert=False))
+                  for t, mesh in frames]
     eye = np.array({"E02": (0.28, -1, 0.20), "E03": (0.42, -1, 0.56),
-                    "E04": (0.63, -1, 0.60)}.get(code, (0.72, -1, 0.32)))
+                    "E04": (0.63, -1, 0.60), "E06": (0.93, -1, 0.54),
+                    "E07": (0.46, -1, 0.45), "E08": (0.45, -1, 0.58),
+                    "E09": (0.57, -1, 0.68), "E10": (0.52, -1, 0.39)
+                    }.get(code, (0.72, -1, 0.32)))
     eye /= np.linalg.norm(eye)
     right = np.cross([0, 0, 1], eye)
     right /= np.linalg.norm(right)
@@ -73,12 +89,17 @@ def render_views(code, frames, peak, width, height):
     center = (projected.max(0) + projected.min(0)) / 2 @ basis
     dx, dy, dz = np.ptp(projected, axis=0)
     scale = 0.54 * max(dy, dx * height / width)
-    for _, mesh in frames:
+    for time, mesh in frames:
         view = pv.Plotter(off_screen=True, window_size=(width, height))
         try:
             view.set_background("white")
-            view.add_mesh(mesh, scalars=STRAIN, preference="cell", clim=(0, peak),
-                          cmap=CMAP, show_scalar_bar=False, ambient=0.62, diffuse=0.38,
+            if colors and time == 0:
+                rgb = np.array([to_rgb(colors[pid]) for pid in mesh.cell_data["PART_ID"]])
+                paint = dict(scalars=np.rint(rgb * 255).astype(np.uint8), rgb=True)
+            else:
+                paint = dict(scalars=STRAIN, clim=(0, peak), cmap=CMAP)
+            view.add_mesh(mesh, **paint, preference="cell",
+                          show_scalar_bar=False, ambient=0.62, diffuse=0.38,
                           show_edges=True, edge_opacity=0.13, edge_color="white")
             view.camera_position = [center + eye * (dx + dy + dz), center, up]
             view.enable_parallel_projection()
@@ -94,10 +115,11 @@ def animations(run_dir):
                    key=lambda path: int(path.stem.rsplit("A", 1)[1]))
     if len(paths) < 2:
         raise FileNotFoundError(f"Need two or more animations in {run_dir}")
-    frames = [read_frame(path) for path in (paths[0], paths[-1])]
+    metadata = json.loads((run_dir / f"{run_dir.name}.json").read_text(encoding="utf-8"))
+    deformable = [part["id"] for part in metadata.get("parts", []) if not part["rigid"]]
+    frames = [read_frame(path, deformable or [1]) for path in (paths[0], paths[-1])]
     if frames[0][0] != 0 or frames[1][0] <= 0:
         raise ValueError(f"Expected an initial and a later animation in {run_dir}")
-    metadata = json.loads((run_dir / f"{run_dir.name}.json").read_text(encoding="utf-8"))
     return paths, frames, metadata
 
 
@@ -109,6 +131,12 @@ def physical_metrics(run_dir: Path) -> dict:
     """
     paths, ((_, start), (time, end)), metadata = animations(Path(run_dir))
     code, params = metadata["example"][:3], metadata["params"]
+    if code >= "E06":
+        if __package__:
+            from .inspect_pilots import inspect_assembly
+        else:
+            from inspect_pilots import inspect_assembly
+        return inspect_assembly(run_dir, paths, start, end, metadata, STRAIN)
     # Remap by native IDs, since point order may change or shells may disappear.
     nodes = dict(zip(start.point_data["NODE_ID"], start.points))
     centers = dict(zip(start.cell_data["ELEMENT_ID"], start.cell_centers().points))
@@ -169,38 +197,108 @@ def physical_metrics(run_dir: Path) -> dict:
     return result
 
 
+def assembly_sections(code, frames, params, colors):
+    """Cut the two configurations in the same spatial plane, without moving the parts."""
+    # A transverse cut through the pole shows both flanges of the intrusion beam.
+    # Rotate the long E06 section so the struck end lies on the right.
+    axis, level, axes = {
+        "E06": (0, 0, (2, 1)), "E08": (0, params.get("pole_x", 0), (1, 2)),
+        "E09": (1, 25, (0, 2)),  # opposite cross member to the cutaway
+    }.get(code, (1, 0, (0, 2)))
+    normal = np.eye(3)[axis]
+    sections = []
+    for _, mesh in frames:
+        cut = mesh.slice(normal=normal, origin=normal * level)
+        # Each cut quad yields line segments; preserve disjoint parts and gaps.
+        lines = cut.lines.reshape(-1, 3)
+        segments = cut.points[:, axes][lines[:, 1:]]
+        sections.append((segments, [colors[pid] for pid in cut.cell_data["PART_ID"]]))
+    label = f"Section at {'XYZ'[axis]} = {level:g} mm"
+    if code == "E06":
+        label += "   ·   struck end at right"
+    return label, sections
+
+
+def assembly_subtitle(code, metadata):
+    p = metadata["params"]
+    speed = f"{3.6*p['velocity']:g} km/h" if code == "E10" else f"{p['velocity']:g} m/s"
+    fields = [f"Speed {speed}", f"Mass {p['mass']:g} kg", f"Friction {p['friction']:g}"]
+    if "wall_friction" in p:
+        fields.append(f"Tool friction {p['wall_friction']:g}")
+    if code == "E07":
+        fields.append("40% overlap" if p["offset"] else "Full width")
+    for key, label in (("weld_pitch", "Weld pitch"), ("pole_x", "Pole X"),
+                       ("panel_gap", "Panel gap"), ("impact_x", "Impact X"),
+                       ("module_gap", "Module gap")):
+        if key in p:
+            fields.append(f"{label} {p[key]:g} mm")
+    if metadata["connectors"]:
+        fields.append(f"{len(metadata['connectors'])} welds")
+    if code == "E09":
+        fields.append("Cutaway at Y = −25 mm")
+    return "     ".join(fields)
+
+
 def plot(code, run_dir, output):
     _, frames, metadata = animations(run_dir)
     params = metadata["params"]
-    subtitle = "     ".join(f"{name} {params[key]:g}{unit}"
-                            for key, (name, unit) in PARAMS.items() if key in params)
-    if "wall_friction" in params:
-        subtitle = subtitle.replace("Friction", "Tube friction")
-        subtitle += f"     Wall friction {params['wall_friction']:g}"
     peak = max(float(mesh.cell_data[STRAIN].max()) for _, mesh in frames)
     if peak <= 0:
         raise ValueError(f"No plastic deformation in {run_dir}")
 
-    width, height = 880, {"E03": 400, "E04": 580}.get(code, 760)
-    canvas = height + 400
+    width, height = 880, {"E03": 400, "E04": 580, "E07": 510, "E08": 400,
+                          "E09": 520, "E10": 740}.get(code, 760)
+    canvas, colors = height + 400, {}
+    if code >= "E06":
+        subtitle = assembly_subtitle(code, metadata)
+        parts = [part for part in metadata["parts"] if not part["rigid"]]
+        colors = {part["id"]: color for part, color in zip(parts, PART_COLORS)}
+        label, sections = assembly_sections(code, frames, params, colors)
+        points = np.vstack([segments.reshape(-1, 2) for segments, _ in sections])
+        lo, hi = points.min(0), points.max(0)
+        section_height = int(width * (hi[1] - lo[1]) / (hi[0] - lo[0])) + 22
+        canvas = height + 485 + section_height
+    else:
+        subtitle = "     ".join(f"{name} {params[key]:g}{unit}"
+                                for key, (name, unit) in PARAMS.items() if key in params)
+        if "wall_friction" in params:
+            subtitle = subtitle.replace("Friction", "Tube friction")
+            subtitle += f"     Wall friction {params['wall_friction']:g}"
     fig = Figure(figsize=(12, canvas / 160), dpi=160)
     FigureCanvasAgg(fig)
     ink, secondary = "#152e43", "#435f70"
     fig.text(0.045, 1 - 73 / canvas, EXAMPLES[code][1], size=19, weight="bold", color=ink)
     fig.text(0.955, 1 - 73 / canvas, run_dir.name, ha="right", size=13, color=secondary)
     fig.text(0.045, 1 - 126 / canvas, subtitle, size=11, color=secondary)
-    images = render_views(code, frames, peak, width, height)
+    images = render_views(code, frames, peak, width, height, colors)
     for i, image in enumerate(images):
         x = 0.27 + 0.46 * i
-        label = "Initial" if i == 0 else "Final"
-        fig.text(x, 1 - 204 / canvas, f"{label}   ·   {frames[i][0]:.3f} ms",
+        state = "Initial" if i == 0 else "Final"
+        fig.text(x, 1 - 204 / canvas, f"{state}   ·   {frames[i][0]:.3f} ms",
                  size=12, weight="bold", ha="center", color=ink)
-        ax = fig.add_axes([x - width / 3840, 180 / canvas, width / 1920, height / canvas])
+        ax = fig.add_axes([x - width / 3840, 1 - (220 + height) / canvas, width / 1920, height / canvas])
         ax.imshow(image)
         ax.set_axis_off()
-    fig.text(0.5, 124 / canvas, "Mid-layer equivalent plastic strain (%)",
+    if colors:
+        handles = [Patch(facecolor=colors[p["id"]],
+                         label=f"{p['name'].replace('_', ' ').capitalize()}  {p['thickness']:g} mm")
+                   for p in parts]
+        fig.legend(handles=handles, loc="center", bbox_to_anchor=(.27, 1 - (height + 302) / canvas),
+                   ncols=2 if len(parts) <= 4 else 3, frameon=False, handlelength=1,
+                   handletextpad=.55, columnspacing=1.1, fontsize=9, labelcolor=ink)
+        fig.text(.5, 1 - (height + 403) / canvas, label + "   ·   shell midsurfaces by part",
+                 ha="center", size=11, weight="bold", color=ink)
+        for x, (segments, line_colors) in zip((.27, .73), sections):
+            ax = fig.add_axes([x - width / 3840, 55 / canvas, width / 1920, section_height / canvas])
+            ax.add_collection(LineCollection(segments, colors=line_colors, linewidths=1.6,
+                                             capstyle="round"))
+            ax.set(xlim=(lo[0] - 3, hi[0] + 3), ylim=(lo[1] - 3, hi[1] + 3), aspect="equal")
+            ax.set_axis_off()
+    center, span = (.73, .37) if colors else (.5, .52)
+    fig.text(center, 1 - (height + 276) / canvas, "Mid-layer equivalent plastic strain (%)",
              ha="center", size=11, color=ink)
-    bar = fig.colorbar(None, cax=fig.add_axes([0.24, 79 / canvas, 0.52, 20 / canvas]),
+    bar = fig.colorbar(None, cax=fig.add_axes([center - span / 2, 1 - (height + 321) / canvas,
+                                              span, 20 / canvas]),
                        norm=Normalize(0, 100 * peak), cmap=CMAP, orientation="horizontal",
                        ticks=np.linspace(0, 100 * peak, 6), format="%.3g")
     bar.outline.set_visible(False)
@@ -210,19 +308,21 @@ def plot(code, run_dir, output):
     print(f"{run_dir.name}   {frames[-1][0]:.3f} ms   peak strain {peak:.4g}   {output}")
 
 
-def plot_histories(output):
+def plot_histories(output, *, multipart=False):
     """Compare all corners on the native TH clock without smoothing the force."""
     fig = Figure(figsize=(13, 12), dpi=145)
     FigureCanvasAgg(fig)
     axes = fig.subplots(5, 3, sharex="row")
     fig.subplots_adjust(left=.096, right=.98, bottom=.065, top=.895, hspace=.37, wspace=.23)
     ink = "#152e43"
-    fig.text(.045, .956, "Pilot impact histories", fontsize=19, weight="bold", color=ink)
+    title = "Multi-part impact histories" if multipart else "Pilot impact histories"
+    fig.text(.045, .956, title, fontsize=19, weight="bold", color=ink)
     fig.text(.045, .929, "Time in ms   ·   +Z points upward   ·   Force from change in tool momentum over each 0.05 ms interval",
              fontsize=10, color="#435f70")
     for ax, title in zip(axes[0], ("Tool force (kN)", "Tool velocity (m/s)", "Internal energy / initial KE (%)")):
         ax.set_title(title, pad=12, fontsize=12, color=ink)
-    for row, (code, (example, _)) in zip(axes, EXAMPLES.items()):
+    examples = [(code, name) for code, (name, _) in EXAMPLES.items() if (code >= "E06") == multipart]
+    for row, (code, example) in zip(axes, examples, strict=True):
         row[0].set_ylabel(code, rotation=0, labelpad=23, fontsize=12, weight="bold", color=ink)
         for corner, color in zip(("low", "mid", "high"), ("#137c77", "#3154ae", "#c04b1c")):
             path = SIMS / example / "pilot" / f"{code}_{corner}" / "history.csv"
@@ -239,19 +339,61 @@ def plot_histories(output):
             ax.axhline(0, color="#98aeb9", linewidth=.8, zorder=0)
     fig.legend(*axes[0, 0].get_legend_handles_labels(), ncol=3, frameon=False,
                loc="upper right", bbox_to_anchor=(.98, .985))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output)
+
+
+def plot_contact_sequence(output):
+    """Show the separate pair closures hidden by a global contact history."""
+    fig = Figure(figsize=(12, 6.4), dpi=160)
+    FigureCanvasAgg(fig)
+    ink, muted = "#152e43", "#435f70"
+    fig.text(.04, .91, "When the gaps close", fontsize=19, weight="bold", color=ink)
+    fig.text(.04, .851, "Each dot represents one 0.5 ms animation sample. Colored dots mark a gap "
+             "at or below zero after subtracting both shell half-thicknesses.", fontsize=10, color=muted)
+    groups = [
+        ("E08", "Door", 8, {"outer_panel/beam": "Outer / beam", "beam/inner_panel": "Beam / inner",
+                            "outer_panel/inner_panel": "Outer / inner"}),
+        ("E09", "Battery enclosure", 6, {"pack_case/module_left": "Case / left",
+                                       "pack_case/module_right": "Case / right",
+                                       "module_left/module_right": "Left / right"}),
+    ]
+    for col, (code, title, duration, labels) in enumerate(groups):
+        ax = fig.add_axes([.16 + col*.485, .16, .307, .565])
+        ax.set_title(f"{code}    {title}", loc="left", color=ink, weight="bold", pad=15)
+        for index, (corner, color) in enumerate(zip(
+                ("low", "mid", "high"), ("#137c77", "#3154ae", "#c04b1c"))):
+            run = SIMS / EXAMPLES[code][0] / "pilot" / f"{code}_{corner}"
+            data = json.loads((run / "physical_metrics.json").read_text(encoding="utf-8"))
+            y = 10 - index * 4
+            ax.text(-.36, (y - 1 + .6)/11.2, corner.capitalize(), transform=ax.transAxes,
+                    va="center", ha="right", color=color, weight="bold", fontsize=10)
+            for j, key in enumerate(labels):
+                samples = np.asarray(data["nominal_gaps"][key]["samples_ms_mm"])
+                # Some runs append a termination frame 0.05 ms after the last tick.
+                t, gap = samples[samples[:, 0] <= duration + 0.005].T
+                ax.scatter(t, np.full_like(t, y-j), s=np.where(gap <= 0, 48, 19),
+                           c=np.where(gap <= 0, color, "#dbe3e7"), linewidths=0)
+        ax.set(ylim=(-.6, 10.6), xlim=(-.25, duration+.25), xticks=range(duration+1))
+        ax.set_yticks([10, 9, 8, 6, 5, 4, 2, 1, 0], list(labels.values()) * 3)
+        ax.set_xlabel("Time (ms)", color=muted, labelpad=8)
+        ax.tick_params(length=0, labelsize=9, colors=muted, pad=5)
+        ax.spines[:].set_visible(False)
+    fig.text(.04, .038, "Gaps are measured between vertices and opposite facets. "
+             "Contacts shorter than one frame may be missed.", fontsize=9, color=muted)
     fig.savefig(output)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("examples", nargs="*", metavar="E01…E05")
+    parser.add_argument("examples", nargs="*", metavar="E01…E10")
     parser.add_argument("--corner", choices=("low", "mid", "high"))
     args = parser.parse_args()
     for code in args.examples or EXAMPLES:
         if code not in EXAMPLES:
             parser.error(f"Unknown example {code}")
         example = EXAMPLES[code][0]
-        corner = args.corner or ("high" if code == "E02" else "mid")
+        corner = args.corner or ("high" if code in ("E02", "E07") else "mid")
         run_dir = SIMS / example / "pilot" / f"{code}_{corner}"
         plot(code, run_dir, FIGURES / f"{example}_pilot.png")
 

@@ -112,7 +112,7 @@ class TestGenerators(unittest.TestCase):
             self.assertEqual(fields(wall[0]), [1, 2, 3, 3])
             self.assertEqual(fields(wall[1]), [0, 0])
             self.assertEqual(p["wall_friction"], 0)
-            self.assertLess(p["velocity"] * p["end_time"], 200)
+            self.assertGreater(p["end_time"], 22.05)
         else:
             self.assertEqual(fields(contact[0]), [0, 0, 5])
             self.assertNotIn("*CONTACT_AUTOMATIC_SURFACE_TO_SURFACE", cards)

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from sims import pilot
-from sims.history import check_mapping, export_history
+from sims.history import check_joints, check_mapping, export_history
 
 
 class TestPilot(unittest.TestCase):
@@ -86,6 +86,12 @@ class TestPilot(unittest.TestCase):
         vtk = self.root / "sampleA001.vtk"
         vtk.write_text("\n"*5 + "TIME 1 1 double\n0\n")
         check_mapping(self.deck, self.meta)
+        starter_path = self.root / "sample_0000.out"
+        clean = starter_path.read_text() + "DE-ACTIVATION OF INITIAL PENETRATIONS . . . 5\n"
+        starter_path.write_text(clean + "WARNING IN INTERFACE\nINITIAL PENETRATION AT NODE 20\n")
+        with self.assertRaisesRegex(ValueError, "penetration"):
+            check_mapping(self.deck, self.meta)
+        starter_path.write_text(clean)
         self.meta["params"].update(friction=0.2, wall_friction=0.0)
         with self.assertRaisesRegex(ValueError, "separate tube and wall"):
             check_mapping(self.deck, self.meta)
@@ -99,3 +105,29 @@ class TestPilot(unittest.TestCase):
         engine.write_text(engine.read_text().replace("0.05", "0.1"))
         with self.assertRaisesRegex(ValueError, "TFILE"):
             check_mapping(self.deck, self.meta)
+
+    def test_weld_verification_requires_both_native_endpoints(self):
+        welds = [{"id": 101, "nodes": [30, 50]}, {"id": 102, "nodes": [21, 40]}]
+        def body(wid, a, b):
+            return (f" RIGID BODY ID {wid} CONSTRAINEDNODALRIGIDBODY_{wid}\n"
+                    f" NUMBER OF NODES      2\n SECONDARY NODES \n   {a}    {b}\n")
+        first, second = body(101, 50, 30), body(102, 21, 40)
+        self.assertEqual(check_joints((first + second) * 2, welds), 2)
+        with self.assertRaisesRegex(ValueError, "Missing Starter welds"):
+            check_joints(first * 2, welds)
+        with self.assertRaisesRegex(ValueError, "nodes for weld 102"):
+            check_joints(first + body(102, 21, 41), welds)
+
+    def test_peak_compression_tag_survives_rebound(self):
+        self.meta.update(example="E01_square_tube_axial", impactor_node=11)
+        history = self.root / "sampleT01.csv"
+        for travel, expected in ((94.76, False), (154.61, True)):
+            history.write_text(
+                "time,DATABASE_HISTORY_NODE 11 VZ,DATABASE_HISTORY_NODE 11 DZ,"
+                "INTERNAL ENERGY,KINETIC ENERGY,ROTATION ENERGY,HOURGLASS ENERGY,CONTACT ENERGY,\n"
+                "0,-10,0,0,100,0,0,0\n"
+                f"0.05,0,-{travel},99,1,0,0,0\n"
+                "0.1,1,-90,99,1,0,0,0\n")
+            stats = export_history(self.deck, self.meta)
+            self.assertEqual(stats["max_travel_mm"], travel)
+            self.assertIs(stats["bottoming_out"], expected)

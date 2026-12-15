@@ -16,6 +16,8 @@ def generate(params, out_dir):
     model.platen(angle=p["angle"])
     # Isolate the wall-normal load from tangential dragging by the guide.
     # Use the same ideal smooth fixture for the axial and oblique cases.
-    # Bound free travel to 176.4 mm, clear of the fixed rim 200 mm below.
-    return model.write(out_dir, mass=85.0, velocity=8.0, end_time=22.05,
+    # Inclined loading sustains much lower reactions after the first hinge.
+    # Check actual wall travel against the fixed rim in the pilot review.
+    end_time = 65.05 if p["angle"] else 24.05
+    return model.write(out_dir, mass=85.0, velocity=8.0, end_time=end_time,
                        wall_friction=0.0)

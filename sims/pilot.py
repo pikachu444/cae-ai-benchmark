@@ -1,4 +1,4 @@
-"""Generate and run E01–E05. From the project root, use the project venv.
+"""Generate and run E01–E10. From the project root, use the project venv.
 
 With no arguments, run all corners and reuse prior attempts. Use --rerun
 to archive and replace selected attempts after correcting a model.
@@ -34,6 +34,8 @@ FIELDS = (
     "termination", "hg_ratio", "part_he_ratio", "energy_error", "dt_drop", "negative_volume",
     "passed", "reason", "initial_ke_J", "final_ie_J", "final_ke_J", "peak_force_kN",
     "max_vz_m_s", "final_vz_m_s", "velocity_source",
+    "bottoming_out", "max_travel_mm", "parts", "welds", "verified_welds",
+    "min_contact_J", "max_contact_J", "final_contact_J",
 )
 
 
@@ -52,7 +54,9 @@ def case(module, corner, *, rerun=False):
         existing = False
     if not existing:
         fraction = CORNERS[corner]
-        params = {key: lo + (hi-lo)*fraction for key, (lo, hi) in module.PARAM_RANGES.items()}
+        params = {key: (1-fraction)*lo + fraction*hi for key, (lo, hi) in module.PARAM_RANGES.items()}
+        if hasattr(module, "pilot_params"):
+            params.update(module.pilot_params(corner))
         module.generate(dict(params, run_id=run_id), folder)
     meta = json.loads(deck.with_suffix(".json").read_text(encoding="utf-8"))
     return deck, meta, existing
@@ -77,6 +81,7 @@ def run(case_data, generate_only=False):
     deck, meta, existing = case_data
     folder = deck.parent
     row = {key: meta[key] for key in ("example", "run_id", "nodes", "elements")}
+    row.update(parts=len(meta["part_ids"]), welds=len(meta["connectors"]))
     timing_path = folder / "timing.json"
     if existing:
         times = json.loads(timing_path.read_text()) if timing_path.exists() else {}
@@ -105,6 +110,13 @@ def run(case_data, generate_only=False):
                 row.update(analyze(deck, meta) or {})
             except (OSError, ValueError, KeyError, IndexError, csv.Error) as exc:
                 errors.append(str(exc))
+    if "bottoming_out" in row:
+        meta.update(bottoming_out=row["bottoming_out"], max_travel_mm=row["max_travel_mm"])
+        deck.with_suffix(".json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    if deck.stem.startswith("E02") and "max_travel_mm" in row:
+        if row["max_travel_mm"] >= 200 or row["final_vz_m_s"] <= -0.2:
+            errors.append(f"E02 wall travel {row['max_travel_mm']:.2f} mm, "
+                          f"final VZ {row['final_vz_m_s']:.3f} m/s")
     row["reason"] = "; ".join(filter(None, errors))
     row["passed"] = not row["reason"]
     if not existing:
@@ -119,9 +131,9 @@ def review(cases, rows):
     if not completed:
         return True
     if __package__:
-        from .plot_initial_final import FIGURES, physical_metrics, plot, plot_histories
+        from .plot_initial_final import FIGURES, physical_metrics, plot, plot_contact_sequence, plot_histories
     else:
-        from plot_initial_final import FIGURES, physical_metrics, plot, plot_histories
+        from plot_initial_final import FIGURES, physical_metrics, plot, plot_contact_sequence, plot_histories
 
     ok = True
     for folder, meta in completed:
@@ -131,7 +143,7 @@ def review(cases, rows):
             (folder / "physical_metrics.json").write_text(
                 json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
             print(folder.name, metrics)
-            preferred = f"{code}_high" if code == "E02" else f"{code}_mid"
+            preferred = f"{code}_high" if code in ("E02", "E07") else f"{code}_mid"
             if folder.name == preferred and rows[folder.name]["passed"]:
                 plot(code, folder, FIGURES / f"{meta['example']}_pilot.png")
         except (OSError, KeyError, ValueError, RuntimeError) as exc:
@@ -140,6 +152,9 @@ def review(cases, rows):
     if len(completed) == len(EXAMPLES) * len(CORNERS) and all(
             rows[folder.name]["passed"] for folder, _ in completed):
         plot_histories(FIGURES / "pilot_histories.png")
+        plot_histories(FIGURES / "pilot_histories_multipart.png", multipart=True)
+        if ok:
+            plot_contact_sequence(FIGURES / "pilot_contact_sequence.png")
     return ok
 
 
@@ -176,24 +191,28 @@ def report(rows):
                       f"  |error| {float(row['energy_error']):.2%}"
                       f"  dt drop {float(row['dt_drop']):.2f}×"
                       f"  negative volume {row['negative_volume']}")
+            flags = "  bottoming_out" if str(row.get("bottoming_out")) == "True" else ""
             print(f"  {row['run_id']:9s} {row['nodes']} nodes {row['elements']} shells"
-                  f"  {elapsed:>8s}  {status}{qc}  {row['reason']}")
+                  f"  {row.get('parts', '')} parts {row.get('welds', '')} welds"
+                  f"  {elapsed:>8s}  {status}{qc}{flags}  {row['reason']}")
     print("\nPASS covers numerical QC and output checks. See physical_metrics.json"
-          " and sims/CHANGELOG_chunk1.md for the deformation review.")
+          " and sims/CHANGELOG_chunk{1,2}.md for the deformation review.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("examples", nargs="*", metavar="E01…E05")
+    parser.add_argument("examples", nargs="*", metavar="E01…E10")
     parser.add_argument("--corner", choices=CORNERS)
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--no-review", action="store_true",
+                        help="Defer VTK analysis and plotting to a later cached pass")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--generate-only", action="store_true")
     mode.add_argument("--rerun", action="store_true")
     args = parser.parse_args()
     selected = list(dict.fromkeys(args.examples or EXAMPLES))
     if not set(selected).issubset(EXAMPLES):
-        parser.error("Expected example codes E01 through E05")
+        parser.error("Expected example codes E01 through E10")
     rows = {}
     if SUMMARY.exists():
         with SUMMARY.open(encoding="utf-8", newline="") as source:
@@ -208,7 +227,7 @@ def main():
             rows[row["run_id"]] = row
             success &= bool(row.get("passed"))
             save(rows)
-    if not args.generate_only:
+    if not args.generate_only and not args.no_review:
         success &= review(cases, rows)
     report(rows)
     return 0 if success or args.generate_only else 1
