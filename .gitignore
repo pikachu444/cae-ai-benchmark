@@ -1,0 +1,8 @@
+.venv/
+data/
+sims/**/*.vtk
+sims/**/*A0*
+sims/**/*.rst
+sims/**/*.out
+__pycache__/
+

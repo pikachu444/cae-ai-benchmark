@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: torch_scatter
+Version: 2.1.2+shim
+Summary: Pure-PyTorch shim of torch_scatter.scatter (no official wheel for torch 2.13 on Windows). Delegates to torch_geometric.utils.scatter.
+Requires-Dist: torch_geometric
