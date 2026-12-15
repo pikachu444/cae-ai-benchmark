@@ -8,14 +8,14 @@ from unittest.mock import patch
 
 import torch
 
-from models.data import CrashDataset, FieldStats
+from crashbench.data import CrashDataset, FieldStats
 from tests.fixtures import fixture_index
-from train.common import load_config, select_device, weighted_mse
-from train.evaluate import evaluate, evaluate_checkpoint
-from train.train import train
+from crashbench.train.common import load_config, select_device, weighted_mse
+from crashbench.eval.evaluate import evaluate, evaluate_checkpoint
+from crashbench.train.trainer import train
 
 
-CONFIGS = Path("experiments/configs")
+CONFIGS = Path("configs/train")
 
 
 class TrainingTests(unittest.TestCase):
@@ -75,7 +75,11 @@ class TrainingTests(unittest.TestCase):
                     self.assertEqual(tune[k], scratch[k])
 
     def test_transfer_initializes_from_source_and_uses_target_stats(self):
-        path = CONFIGS / "transfer.yaml"
+        self.check_transfer("transfer_full.yaml")
+        self.check_transfer("transfer_lora.yaml")
+
+    def check_transfer(self, filename):
+        path = CONFIGS / filename
         source = load_config(path, pair="E01_E05", stage="pretrain")
         target = load_config(path, pair="E01_E05", stage="finetune", n="all")
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
@@ -98,6 +102,9 @@ class TrainingTests(unittest.TestCase):
             expected = FieldStats.fit(CrashDataset(index, examples=["E05"]))
             torch.testing.assert_close(tuned["stats"]["mean"], expected.mean)
             self.assertEqual(tuned["config"]["initialize"], source["name"])
+            info = json.loads((root / target["name"] / "run.json").read_text())
+            self.assertEqual(info["trainable_params"] < info["params"], filename == "transfer_lora.yaml")
+            self.assertEqual(evaluate_checkpoint(root / target["name"], "train", "cpu")["runs"], 1)
             # A new FE row must not change the paired scratch population.
             with index.open("a", newline="", encoding="utf-8") as stream:
                 csv.writer(stream).writerow(["E05_target", "later", "train"])
@@ -105,7 +112,7 @@ class TrainingTests(unittest.TestCase):
             scratch.update(index=str(index), minutes=1e-7)
             self.assertEqual(train(scratch, "cpu", root)["train_runs"], 1)
 
-    @patch("train.common.subprocess.check_output", return_value="4607\n")
+    @patch("crashbench.train.common.subprocess.check_output", return_value="4607\n")
     def test_low_vram_gate(self, _):
         with self.assertRaisesRegex(RuntimeError, "4608"):
             select_device("cuda")

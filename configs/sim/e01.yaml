@@ -1,0 +1,2 @@
+example: E01
+params: {run_id: E01_mid, thickness: 1.6, mass: 100, velocity: 11.5, friction: 0.2}

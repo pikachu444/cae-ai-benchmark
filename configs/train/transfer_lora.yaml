@@ -1,0 +1,2 @@
+extends: transfer.yaml
+finetune: {mode: lora, rank: 16, alpha: 32, targets: [qkv, out, ff]}

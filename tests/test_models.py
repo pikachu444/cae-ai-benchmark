@@ -1,14 +1,15 @@
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 
 import torch
 
-from models.data import CrashDataset, FIELDS, FieldStats
+from crashbench.data import CrashDataset, FIELDS, FieldStats
 from tests.fixtures import fixture_index
-from train.common import build_model, load_config, rollout_loss, weighted_mse
+from crashbench.train.common import build_model, load_config, rollout_loss, weighted_mse
 
 
-CONFIG = Path("experiments/configs/specialist.yaml")
+CONFIG = Path("configs/train/specialist.yaml")
 
 
 class ModelTests(unittest.TestCase):
@@ -22,6 +23,8 @@ class ModelTests(unittest.TestCase):
     def test_fields_and_gradients(self):
         for name in ("crashtral_s", "crashtral_m", "meshgraphnet", "transolver",
                      "geotransolver", "figconvunet"):
+            if not name.startswith("crashtral_") and not find_spec("physicsnemo"):
+                continue
             with self.subTest(model=name):
                 cfg = load_config(CONFIG, name)
                 model = build_model(cfg, self.stats)
@@ -43,6 +46,7 @@ class ModelTests(unittest.TestCase):
                     self.assertTrue(any(g.abs().sum() > 0 for g in grads))
                 del model, out, grads
 
+    @unittest.skipUnless(find_spec("physicsnemo"), "optional PhysicsNeMo")
     def test_autoregressive_backward(self):
         cfg = load_config(CONFIG, "meshgraphnet_ar")
         model = build_model(cfg, self.stats)

@@ -1,17 +1,15 @@
 # Step 1 batch
 
-Run from the repository root in PowerShell. The first command previews the
-first ten rows. The second launches or resumes the plan with two workers.
+From the repository root with Crashbench installed:
 
-```powershell
-$env:PYTHONUTF8 = '1'
-.venv\Scripts\python.exe -B sims\batch.py --dry-run --limit 10
-.venv\Scripts\python.exe -B sims\batch.py --jobs 2
+```sh
+crashbench sim batch --dry-run --limit 10
+crashbench sim batch --jobs 2
 ```
 
-Each worker calls `run_opencourant.ps1` with four threads. The runner
-checks available RAM and C: free space before each launch. The wrapper
-checks RAM again. A worker waits 60 seconds and logs to `sims/batch.log`
+Each worker calls the Python OpenCourant adapter with one solver thread.
+The runner checks available RAM and workspace disk space before launch.
+A worker waits 60 seconds and logs to `sims/batch.log`
 if available RAM is at or below `CRASH_MIN_FREE_GB` (default 1.0 GiB)
 or the disk has less than 15 GiB free. The ETA starts with the current
 pilots and uses observed run times as each example completes.
@@ -82,7 +80,7 @@ remain readable and reindex with blank values for unavailable diagnostics.
 
 ## Sampling
 
-`sims/make_batch_plan.py` reproduces [the plan](batch_plan.csv) with seed
+`python -m crashbench.sims.sampling` reproduces [the plan](batch_plan.csv) with seed
 20261215. It generates one Latin hypercube per example before splitting.
 E02 has 75 main runs, so the two 10% splits receive eight and seven.
 The E07 main splits and OOD set balance full width and 40% overlap.
@@ -108,7 +106,7 @@ spheres (minimum 2.852 mm) and one E05 grooved tube (2.975 mm).
 
 ## Reading the outputs
 
-See [to_zarr.py](to_zarr.py) for the field definitions and CLI.
+See [Zarr I/O](../src/crashbench/data/zarr_io.py) for the field definitions and CLI.
 The stores use Zarr format 2 with Blosc/Zstd and float32 physical data.
 Shell connectivity and weld node pairs index rows from zero. Part IDs
 retain deck numbering. The tool is included. Histories use the 0.05 ms
@@ -116,7 +114,7 @@ clock and fields use the 0.5 ms clock, including any extra terminal frame.
 Stress is the larger of the upper and lower von Mises values in GPa.
 Plastic strain comes from the middle shell integration point.
 
-[export_physicsnemo.py](export_physicsnemo.py) writes a separate flat
+[PhysicsNeMo export](../src/crashbench/data/physicsnemo_export.py) writes a separate flat
 Zarr for the [NVIDIA crash reader](https://github.com/NVIDIA/physicsnemo/blob/main/examples/structural_mechanics/crash/readers/zarr_reader.py).
 The reader loads absolute positions, unique shell and weld edges, and
 nodal thickness. The data loader in the v2.3.0 example expects a fourth
@@ -143,16 +141,8 @@ reports the revised rail strains and bumper clearances. None of the three
 new E10 pilots triggered `bumper_outside_wall_y`. The tag remains active
 for complete loss of vertical overlap in future runs.
 
-The simulation suite passed 45 tests and Step 2 passed 13. Run the two
-suites and the bounded check from the repository root with the following
-commands. With the markers in place, the last command skips all three rows.
-
-```powershell
-$env:PYTHONUTF8 = '1'
-.venv\Scripts\python.exe -B -m unittest discover -s sims/tests
-.venv\Scripts\python.exe -B -m unittest discover -s tests -t .
-.venv\Scripts\python.exe -B sims\batch.py --examples E01 --limit 3
-```
+Run `python -m pytest -q` for the combined suite. Preview resume decisions
+with `crashbench sim batch --dry-run --examples E01 --limit 3`.
 
 Replacing the 42 kg E10 time in the [original estimate](budget_estimate.md)
 with the revised 608.7 s mean gives approximately 15.72 h at two workers

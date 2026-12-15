@@ -8,8 +8,8 @@ import torch
 
 torch.set_num_threads(2)
 
-from models.crashtral_lite import CrashtralLite, build_patches
-from models.data import CrashDataset
+from crashbench.models.crashtral_lite import CrashtralLite, build_patches
+from crashbench.data import CrashDataset
 from tests.fixtures import fixture_index
 
 

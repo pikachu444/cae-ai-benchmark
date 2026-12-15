@@ -5,7 +5,7 @@ from pathlib import Path
 
 import torch
 
-from models.data import CrashDataset, FIELDS, FieldStats, PARAM_DIM
+from crashbench.data import CrashDataset, FIELDS, FieldStats, PARAM_DIM
 from tests.fixtures import fixture_index
 
 
