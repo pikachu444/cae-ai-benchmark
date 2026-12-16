@@ -1,2 +1,4 @@
-run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason,rule_version,t_stop,qc_window_end,energy_error_full,energy_error_window,truncated_at_stop
-E03_0013,normal,0.0,0.00017184031506132337,0.055999999999999994,1.416990291262136,False,energy_error=0.056 (limit < 0.05),stop-v1,,10.05,0.055999999999999994,0.055999999999999994,False
+run_id,termination,hg_ratio,part_he_ratio,energy_error,dt_drop,negative_volume,reason,rule_version,t_stop,qc_window_end,energy_error_full,energy_error_window,truncated_at_stop,t_ke_1pct,wall_ke_fraction,rim_clearance_mm
+E03_0013,normal,0.0,0.00017184031506132337,0.055999999999999994,1.416990291262136,False,energy_error=0.056 (limit < 0.05),stop-v1,,10.05,0.055999999999999994,0.055999999999999994,False,,,
+E03_0024,normal,0.0,0.00017836145751576988,0.055,1.335080920902667,False,energy_error=0.055 (limit < 0.05),contact-ke-v2,,10.05,0.055,0.055,False,,,
+E03_0025,normal,0.0,0.0001680301749407041,0.065,1.3783995631794566,False,energy_error=0.065 (limit < 0.05),contact-ke-v2,,10.05,0.065,0.065,False,,,

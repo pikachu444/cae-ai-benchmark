@@ -128,6 +128,10 @@ def read_plan(examples=None, order="interleave", limit=None):
         keys = sorted(groups, key=lambda name: (not name.startswith("E10"), name))
         rounds = zip_longest(*(groups[key] for key in keys))
         runs = [run for group in rounds for run in group if run is not None]
+    elif order == "example" and examples:
+        # Finish whole examples one after another, in the order given by --examples.
+        rank = {code: i for i, code in enumerate(examples)}
+        runs.sort(key=lambda run: rank[run.example[:3]])
     return runs[:limit]
 
 
@@ -389,7 +393,7 @@ def main(argv=None):
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2)
     parser.add_argument("--examples", nargs="+", choices=EXAMPLES)
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--order", choices=("interleave", "plan"), default="interleave")
+    parser.add_argument("--order", choices=("interleave", "plan", "example"), default="interleave")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--reindex", action="store_true")
