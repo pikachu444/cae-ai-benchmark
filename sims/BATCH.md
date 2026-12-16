@@ -82,8 +82,11 @@ remain readable and reindex with blank values for unavailable diagnostics.
 
 `python -m crashbench.sims.sampling` reproduces [the plan](batch_plan.csv) with seed
 20261215. It generates one Latin hypercube per example before splitting.
-E02 has 75 main runs, so the two 10% splits receive eight and seven.
-The E07 main splits and OOD set balance full width and 40% overlap.
+The plan labels are preserved as `plan_split` in the index. For training,
+`split` uses the [full-plan hash ranking](../docs/data_format.md), even when
+only part of the plan has finished. E02's 75 main rows get 59 train, eight
+validation and eight test assignments. E07 alternates full width and 40%
+overlap during sampling. The hash ranking does not stratify by overlap.
 Each OOD row moves one gauge or load beyond one bound by 10% of the
 interval width. The `ood` switch in the plan enables that range in the
 generator and is excluded from the stored physical parameters.

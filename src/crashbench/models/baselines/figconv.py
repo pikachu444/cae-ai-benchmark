@@ -2,26 +2,14 @@
 from __future__ import annotations
 
 import torch
-import torch_scatter
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-
-def _segment_csr(src, indptr, reduce="sum"):
-    # FIGConv's PointFeatureConv groups edges by query via 1-D CSR offsets.
-    return torch.segment_reduce(src, reduce, offsets=indptr)
+from ._scatter import physicsnemo_scatter
 
 
-if hasattr(torch_scatter, "segment_csr"):
+with physicsnemo_scatter():
     from physicsnemo.models.figconvnet import FIGConvUNet
-else:
-    # PhysicsNeMo 2.3 binds segment_csr at import. Supply the missing symbol
-    # only during this import, leaving the project's scatter shim unchanged.
-    torch_scatter.segment_csr = _segment_csr
-    try:
-        from physicsnemo.models.figconvnet import FIGConvUNet
-    finally:
-        del torch_scatter.segment_csr
 
 
 class FIGBackbone(nn.Module):

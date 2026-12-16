@@ -1,13 +1,7 @@
-"""Minimal torch_scatter replacement.
-
-Only ``scatter`` (sum/add/mean/min/max/mul) is provided, which is all that
-PhysicsNeMo MeshGraphNet uses. It delegates to torch_geometric.utils.scatter,
-which is implemented with native torch scatter_reduce/index_add (GPU-capable).
-"""
+"""Pure-Torch scatter reductions for one-dimensional graph indices."""
 from typing import Optional
 
 import torch
-from torch_geometric.utils import scatter as _pyg_scatter
 
 __version__ = "2.1.2+shim"
 
@@ -15,9 +9,18 @@ __version__ = "2.1.2+shim"
 def scatter(src: torch.Tensor, index: torch.Tensor, dim: int = -1,
             out: Optional[torch.Tensor] = None, dim_size: Optional[int] = None,
             reduce: str = "sum") -> torch.Tensor:
-    if reduce == "add":
-        reduce = "sum"
-    res = _pyg_scatter(src, index, dim=dim, dim_size=dim_size, reduce=reduce)
+    if index.ndim != 1 or index.numel() != src.size(dim):
+        raise ValueError("Expected one index per source entry along dim")
+    if dim_size is None:
+        dim_size = out.size(dim) if out is not None else (int(index.max()) + 1 if index.numel() else 0)
+    shape = list(src.shape)
+    shape[dim] = dim_size
+    view = [1] * src.ndim
+    view[dim] = -1
+    indices = index.view(view).expand_as(src)
+    operation = {"add": "sum", "min": "amin", "max": "amax", "mul": "prod"}.get(reduce, reduce)
+    res = src.new_full(shape, 1 if operation == "prod" else 0)
+    res.scatter_reduce_(dim, indices, src, reduce=operation, include_self=False)
     if out is not None:
         out.copy_(res)
         return out

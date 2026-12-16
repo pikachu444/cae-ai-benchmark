@@ -106,9 +106,12 @@ class CrashDataset(Dataset):
 
     def __init__(
         self, index: str | Path = 'data/index.csv', split: str = 'train', examples: list[str] | None = None,
-        limit: int | None = None, seed: int = 42, run_names: list[str] | None = None) -> None:
+        limit: int | None = None, seed: int = 42, run_names: list[str] | None = None,
+        *, data_root: str | Path | None = None, include_contact_study: bool = False,
+    ) -> None:
         self.split = split
         index = Path(index)
+        root = Path(data_root) if data_root is not None else index.parent
         self.runs = []
         seen = set()
         with index.open(encoding="utf-8-sig", newline="") as file:
@@ -116,11 +119,15 @@ class CrashDataset(Dataset):
                 example, run_id = row["example"], row["run_id"]
                 if examples and example not in examples and example.split("_")[0] not in examples:
                     continue
-                path = index.parent / example / f"{run_id}.zarr"
+                relative = row.get("path") or row.get("zarr_path") or f"{example}/{run_id}.zarr"
+                path = root / relative
                 if path in seen:
                     raise ValueError(f"duplicate run in index: {path}")
                 seen.add(path)
-                if row["split"] == split:
+                assigned = row["split"]
+                if row.get("plan_split") in ("ood", "contact_study"):
+                    assigned = row["plan_split"]
+                if assigned == split or (split == "train" and include_contact_study and assigned == "contact_study"):
                     self.runs.append(Run(example, run_id, path))
         self.runs.sort(key=lambda r: (r.example, r.run_id))
         if run_names is not None:

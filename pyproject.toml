@@ -15,14 +15,18 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-physicsnemo = ["nvidia-physicsnemo==2.3.0", "torch-geometric", "torch-scatter"]
+physicsnemo = ["nvidia-physicsnemo==2.3.0", "torch-geometric"]
 dev = ["pytest>=8", "ruff", "pre-commit"]
 
 [project.scripts]
 crashbench = "crashbench.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "third_party"]
+include = ["crashbench*", "torch_scatter_shim.torch_scatter"]
+
+[tool.setuptools.data-files]
+"share/crashbench/configs/train" = ["configs/train/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

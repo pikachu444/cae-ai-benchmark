@@ -1,4 +1,5 @@
 from torch import nn
+from ._scatter import physicsnemo_scatter
 from .surrogates import _Baseline, _LATENT, _STATE
 
 
@@ -6,7 +7,8 @@ class MeshGraphNetBaseline(_Baseline):
     """Adapt the native meshgraphnet backbone to shell field queries."""
 
     def _backbone(self, features: int, checkpointing: bool) -> nn.Module:
-        from physicsnemo.models.meshgraphnet import MeshGraphNet
+        with physicsnemo_scatter():
+            from physicsnemo.models.meshgraphnet import MeshGraphNet
 
         return MeshGraphNet(
             input_dim_nodes=features + (_STATE if self.autoregressive else 0),

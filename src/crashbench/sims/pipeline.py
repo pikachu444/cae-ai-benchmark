@@ -6,6 +6,7 @@ from collections import defaultdict
 import csv
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from itertools import zip_longest
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ SIMS = Path.cwd() / "sims"
 DATA = SIMS.parent / "data"
 GATES = ("termination", "hg_ratio", "part_he_ratio", "energy_error", "dt_drop", "negative_volume",
          *qc.WINDOW_FIELDS)
-INDEX = ("run_id", "example", "split", "tags", "params", "nodes", "elements", "wall_time_s", *GATES)
+INDEX = ("run_id", "example", "split", "plan_split", "tags", "params", "nodes", "elements", "wall_time_s", *GATES)
 PROGRESS = ("timestamp", "run_id", "example", "split", "status", "solver_s", "total_s",
             "qc", "zarr_MB", "disk_free_GB")
 
@@ -240,6 +241,15 @@ def process(run: Run, min_free: float, failures: set | None = None) -> dict:
                 disk_free_GB=round(free_disk(), 2))
 
 
+@lru_cache(maxsize=4)
+def _plan_splits(path: Path, mtime_ns: int) -> dict[str, str]:
+    """Share the full plan ranking across reindex and incremental appends."""
+    from crashbench.data.splits import assign_splits
+
+    with path.open(encoding="utf-8", newline="") as stream:
+        return assign_splits(csv.DictReader(stream))
+
+
 def index_row(store: Path) -> dict:
     """Project verified metadata onto the stable CSV schema."""
     import zarr
@@ -253,8 +263,12 @@ def index_row(store: Path) -> dict:
     # Only promote numerical diagnostics. The store's top-level tags also
     # include plan and geometry flags that are independent of the QC rule.
     gates = {key: attrs["qc"].get(key) for key in GATES}
+    plan = SIMS / "batch_plan.csv"
+    splits = _plan_splits(plan, plan.stat().st_mtime_ns) if plan.is_file() else {}
+    plan_split = attrs.get("split", "")
     return {**attrs, **gates, "params": json.dumps(params, sort_keys=True),
-            "wall_time_s": wall_time}
+            "wall_time_s": wall_time, "plan_split": plan_split,
+            "split": splits.get(attrs["run_id"], plan_split)}
 
 
 def reindex() -> None:

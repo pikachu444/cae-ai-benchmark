@@ -1,0 +1,4 @@
+extends: specialist.yaml
+# Each (example, model) gets the same total training time across sessions.
+minutes: 18
+checkpoint_every_min: 20

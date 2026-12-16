@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "torch_scatter"
 version = "2.1.2+shim"
-description = "Pure-PyTorch shim of torch_scatter.scatter (no official wheel for torch 2.13 on Windows). Delegates to torch_geometric.utils.scatter."
-dependencies = ["torch_geometric"]
+description = "Pure-PyTorch subset of torch_scatter for Crashbench"
+dependencies = ["torch>=2.4"]
 
 [tool.setuptools]
 packages = ["torch_scatter"]

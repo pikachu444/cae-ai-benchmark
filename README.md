@@ -41,7 +41,7 @@ crashbench sim generate --config configs/sim/e01.yaml --out work/E01_mid
 crashbench sim batch --dry-run --limit 2
 ```
 
-The optional `.[physicsnemo]` extra adds four baseline families and requires compatible torch-scatter. The study used the limited pure-Torch shim in `third_party/torch_scatter_shim`.
+The optional `.[physicsnemo]` extra adds four baseline families. The graph models prefer native torch-scatter, then PyG scatter, then the bundled pure-Torch fallback.
 
 ## Native runs
 
@@ -62,10 +62,14 @@ A zero solver exit is not a QC pass. Standalone conversion verifies against nati
 
 ## Training
 
-These commands expect populated splits in `data/index.csv`. CPU is the default. Existing run directories are not overwritten.
+Use `crashbench sim batch --reindex` to assign stable splits from the full plan.
+These commands expect populated splits in `data/index.csv`. CPU is the default.
+Use `--resume auto` to continue an unfinished run from `last.pt`. Finished runs are protected.
+See [Kaggle training](docs/kaggle.md) for private data packaging, two-GPU jobs and restartable sweeps.
 
 ```sh
 crashbench train configs/train/specialist.yaml --example E01 --model crashtral_s
+crashbench sweep specialist --examples E01..E10 --models crashtral_s crashtral_m --budget-min 18
 crashbench eval experiments/runs/crashtral_s_specialist_E01 --split test
 crashbench train configs/train/generalist.yaml
 crashbench train configs/train/transfer_full.yaml --pair E01_E05 --stage pretrain

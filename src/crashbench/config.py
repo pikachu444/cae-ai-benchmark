@@ -1,5 +1,6 @@
 """YAML configuration with optional parent files beside the selected profile."""
 from pathlib import Path
+import sysconfig
 from omegaconf import OmegaConf
 
 
@@ -9,6 +10,9 @@ def load_config(path: str | Path, model: str | None = None, example: str | None 
     from .train.regimes import resolve
 
     path = Path(path)
+    if path.parent == Path("configs/train") and not path.is_file():
+        # A GitHub install may run outside a source checkout on Kaggle.
+        path = Path(sysconfig.get_path("data")) / "share" / "crashbench" / path
     profile = OmegaConf.load(path)
     layers = [OmegaConf.load(path.with_name('defaults.yaml'))]
     if 'extends' in profile:

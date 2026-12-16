@@ -6,12 +6,14 @@ from dataclasses import replace
 import io
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 import zarr
 
+from crashbench.cli import main
 from crashbench.sims import pipeline as batch, batch as scheduler
 from crashbench.data import zarr_io as to_zarr
 
@@ -158,7 +160,33 @@ class TestBatch(unittest.TestCase):
             row, = csv.DictReader(source)
         self.assertEqual(json.loads(row["params"]), {"mass": 3})
         self.assertEqual((row["run_id"], row["energy_error"]), (run.run_id, "0.01"))
+        self.assertEqual((row["split"], row["plan_split"]), ("test", "test"))
         self.assertEqual(row["t_stop"], "")
+
+    def test_cli_reindex_and_incremental_append_use_the_complete_plan(self):
+        shutil.copyfile("sims/batch_plan.csv", self.sims / "batch_plan.csv")
+        first, _, third = batch.read_plan(["E01"], limit=3)
+        index = batch.DATA / "index.csv"
+
+        def publish(run):
+            root = zarr.open_group(run.store, mode="w-", zarr_format=2)
+            root.attrs.update(run_id=run.run_id, example=run.example, split=run.split, qc={})
+            root.create_group("params").attrs.update(wall_time_s=1)
+            run.marker.touch()
+
+        def assignments():
+            with index.open(encoding="utf-8", newline="") as source:
+                return {r["run_id"]: (r["split"], r["plan_split"]) for r in csv.DictReader(source)}
+
+        publish(first)
+        self.assertEqual(main(["sim", "batch", "--reindex"]), 0)
+        self.assertEqual(assignments(), {"E01_0001": ("test", "train")})
+        publish(third)
+        batch.append(index, batch.INDEX, batch.index_row(third.store))
+        expected = {"E01_0001": ("test", "train"), "E01_0003": ("val", "train")}
+        self.assertEqual(assignments(), expected)
+        self.assertEqual(main(["sim", "batch", "--reindex"]), 0)
+        self.assertEqual(assignments(), expected)
 
     def test_window_diagnostics_in_progress_and_rebuilt_index(self):
         run = self.run

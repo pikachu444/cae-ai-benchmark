@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from crashbench.models.lora import configure_finetune
-from crashbench.train.common import advance, build_model, initial_state, select_device, weighted_mse
+from crashbench.train.common import advance, build_model, configure_data, initial_state, select_device, weighted_mse
 
 import torch
 from crashbench.data import CrashDataset, FIELDS, FieldStats
@@ -68,7 +68,8 @@ def evaluate(
 
 
 def evaluate_checkpoint(
-    directory: Path, split: str = 'test', device_name: str = 'cpu', index: str | Path | None = None
+    directory: Path, split: str = 'test', device_name: str = 'cpu', index: str | Path | None = None,
+    *, data_root: str | Path | None = None,
 ) -> dict:
     """Restore architecture, adaptation and field statistics for scoring."""
     directory = Path(directory)
@@ -78,7 +79,11 @@ def evaluate_checkpoint(
     model = build_model(cfg, stats)
     configure_finetune(model, cfg)
     model.load_state_dict(saved["model"])
-    data = CrashDataset(index or cfg["index"], split, cfg["examples"])
+    if index is not None and data_root is None:
+        cfg.pop("data_root", None)
+    cfg = configure_data(cfg, data_root, index)
+    data = CrashDataset(cfg["index"], split, cfg["examples"], data_root=cfg.get("data_root"),
+                        include_contact_study=cfg.get("data", {}).get("include_contact_study", False))
     report = evaluate(model.to(device), data, stats.to(device), cfg, device)
     (directory / f"{split}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
@@ -90,9 +95,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("directory", type=Path)
     parser.add_argument("--split", choices=["val", "test", "ood"], default="test")
     parser.add_argument("--index", type=Path)
-    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--data-root", type=Path)
+    parser.add_argument("--device", default="cpu", help="cpu, cuda or cuda:<index>")
     args = parser.parse_args(argv)
-    report = evaluate_checkpoint(args.directory, args.split, args.device, args.index)
+    report = evaluate_checkpoint(args.directory, args.split, args.device, args.index, data_root=args.data_root)
     print(json.dumps({k: report[k] for k in ("split", "runs", "loss", "overall")}, indent=2))
 
 

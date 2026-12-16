@@ -80,12 +80,14 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging()
     argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(prog='crashbench', description=__doc__)
-    parser.add_argument('command', choices=['sim', 'train', 'eval', 'plot'])
+    parser.add_argument('command', choices=['sim', 'train', 'sweep', 'eval', 'plot'])
     command = parser.parse_args(argv[:1]).command
     if command == 'sim':
         return simulation(argv[1:])
     if command == 'train':
         from .train.trainer import main as dispatch
+    elif command == 'sweep':
+        from .train.sweep import main as dispatch
     elif command == 'eval':
         from .eval.evaluate import main as dispatch
     else:
