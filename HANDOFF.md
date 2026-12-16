@@ -110,6 +110,7 @@ Start-Process powershell -ArgumentList '-ExecutionPolicy','Bypass','-File','sims
 - `experiments\laptop\state\*.done` 개수 (전체 19단계 + 1차 라운드 후속 단계)
 - `experiments\laptop\runs\sweep_status.csv`(stopped_by, converged, gpu_hours), 각 런의 `run.json`
 - `G:\내 드라이브\crashtral-study\runs_r1\DONE`
+- 휴대폰에서 보기: Drive의 `crashtral-study\STATUS_laptop.md` (감시 스크립트가 10분마다 갱신, 배치 진도·현재 학습·VRAM/RAM·감시 로그 15줄)
 
 ## 7. 규칙
 

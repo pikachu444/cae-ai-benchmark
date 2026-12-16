@@ -8,11 +8,13 @@ other processes: when the GPU is busy it logs the holders and waits.
 """
 from __future__ import annotations
 
+import csv
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -35,6 +37,69 @@ POLL_S = 600
 CODEX_MODEL = "gpt-6.3-astra"  # Astra6.3, the model taking over (HANDOFF.md)
 HEAVY = ["crashtral_m", "geotransolver", "figconvunet"]
 R1_EXAMPLES = ["E01", "E05", "E06", "E07", "E02"]
+
+
+CURRENT = {"step": "starting", "why": ""}
+STATUS = DRIVE / "STATUS_laptop.md"
+SIMS = STUDY / "sims"
+
+
+def batch_table() -> list[str]:
+    plan = {}
+    with (SIMS / "batch_plan.csv").open(encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            plan[row["example"]] = plan.get(row["example"], 0) + 1
+    last = {}
+    with (SIMS / "batch_progress.csv").open(encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            last[row["run_id"]] = row
+    lines = ["| 예제 | 계획 | 완료 | 실패 | 남음 | DONE |", "|---|---|---|---|---|---|"]
+    for example, planned in sorted(plan.items()):
+        rows = [r for r in last.values() if r["example"] == example]
+        ok = sum(r["status"] in ("ok", "skipped") for r in rows)
+        bad = sum(r["status"] == "failed" for r in rows)
+        code = example[:3]
+        mark = "O" if (DRIVE / "data_v1" / f"DONE_{code}").is_file() else "-"
+        lines.append(f"| {code} | {planned} | {ok} | {bad} | {max(planned - ok - bad, 0)} | {mark} |")
+    return lines
+
+
+def training_line() -> str:
+    metrics = sorted(RUNS.glob("*/metrics.jsonl"), key=lambda f: f.stat().st_mtime)
+    if not metrics:
+        return "학습 기록 없음"
+    epoch, val = None, None
+    for line in metrics[-1].read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        epoch = entry.get("epoch", epoch)
+        val = entry.get("val_loss", entry.get("val_rollout_loss", val))
+    return f"최근 런 {metrics[-1].parent.name}: epoch {epoch}, val loss {val}"
+
+
+def write_status() -> None:
+    free, apps = gpu_free()
+    tail = LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if LOG.is_file() else []
+    body = [f"# 노트북 상태 ({datetime.now():%Y-%m-%d %H:%M} KST)", "", "## FE 해석 배치", "",
+            *batch_table(), "", f"최종 DONE: {'있음' if DATA_DONE.is_file() else '없음'}", "",
+            "## 학습", "", f"현재 단계: {CURRENT['step']} {CURRENT['why']}", "", training_line(),
+            f"완료 단계 {len(list(STATE.glob('*.done')))}개, 실패 단계 {len(list(STATE.glob('*.failed')))}개", "",
+            "## 자원", "", f"VRAM 여유 {free} MiB, RAM 여유 {ram_free_gib():.1f} GiB, GPU 앱: {apps or '없음'}", "",
+            "## 감시 로그 (최근 15줄)", "", "```", *tail, "```", ""]
+    temp = STATUS.with_suffix(".tmp")
+    temp.write_text("\n".join(body), encoding="utf-8")
+    os.replace(temp, STATUS)
+
+
+def status_loop() -> None:
+    while True:
+        try:
+            write_status()
+        except Exception as exc:  # status must never stop the watcher
+            log(f"status write failed: {exc}")
+        time.sleep(POLL_S)
 
 
 def log(message: str) -> None:
@@ -127,6 +192,7 @@ def wait_resources() -> None:
         ram = ram_free_gib()
         if free >= MIN_VRAM_MIB and ram >= MIN_RAM_GIB:
             return
+        CURRENT["why"] = "(자원 대기)"
         log(f"waiting: VRAM free {free} MiB (need {MIN_VRAM_MIB}), RAM free {ram:.1f} GiB "
             f"(need {MIN_RAM_GIB}); GPU apps: {apps or 'none'}. Not stopping anything.")
         time.sleep(POLL_S)
@@ -156,6 +222,7 @@ def run_step(name: str, command: list[str]) -> None:
     for attempt in (1, 2):
         wait_resources()
         out = out_dir / f"{name}.log"
+        CURRENT.update(step=name, why=f"(시도 {attempt})")
         log(f"start {name} (attempt {attempt}) -> {out}")
         started = time.time()
         with out.open("a", encoding="utf-8") as stream:
@@ -179,10 +246,13 @@ def main() -> None:
     RUNS.mkdir(parents=True, exist_ok=True)
     (STUDY / "logs" / "handoff_watch.pid").write_text(str(os.getpid()))
     log(f"watcher started pid {os.getpid()}")
+    CURRENT.update(step="FE 배치 종료 대기", why="")
+    threading.Thread(target=status_loop, daemon=True).start()
     while not batch_finished():
         log("waiting for FE batch: data_v1/DONE missing or batch process still running")
         time.sleep(POLL_S)
     log("FE batch finished")
+    CURRENT.update(step="학습 시작 준비", why="")
     pending = queue()
     r1_added = False
     while pending:
@@ -195,10 +265,13 @@ def main() -> None:
         run_step(name, command)
         if not pending and not r1_added:
             log("queue empty; waiting for runs_r1/DONE")
+            CURRENT.update(step="runs_r1/DONE 대기", why="")
             while not (R1 / "DONE").is_file():
                 time.sleep(POLL_S)
             r1_added = True
             pending = r1_steps()
+    CURRENT.update(step="모든 단계 완료", why="")
+    write_status()
     log("all laptop steps finished; see logs/laptop_train and experiments/laptop/runs")
 
 
