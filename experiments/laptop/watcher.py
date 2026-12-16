@@ -172,7 +172,10 @@ def r1_steps() -> list[tuple[str, list[str]]]:
             converged = False
             if summary.is_file():
                 try:
-                    converged = bool(json.loads(summary.read_text(encoding="utf-8")).get("converged"))
+                    info = json.loads(summary.read_text(encoding="utf-8"))
+                    # r1 ran an older crashbench without the converged field;
+                    # early stopping is convergence there.
+                    converged = bool(info.get("converged")) or info.get("stopped_by") == "early_stopping"
                 except ValueError:
                     pass
             if converged:
