@@ -7,6 +7,8 @@ Interrupted runs without a terminal record start fresh.
 """
 
 import argparse
+from functools import lru_cache
+import hashlib
 from collections import Counter, defaultdict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import csv
@@ -37,7 +39,7 @@ SIMS = Path(__file__).resolve().parent
 DATA = SIMS.parent / "data"
 GATES = ("termination", "hg_ratio", "part_he_ratio", "energy_error", "dt_drop", "negative_volume",
          *qc.WINDOW_FIELDS, *qc.WALL_FIELDS)
-INDEX = ("run_id", "example", "split", "tags", "params", "nodes", "elements", "wall_time_s", *GATES)
+INDEX = ("run_id", "example", "split", "plan_split", "tags", "params", "nodes", "elements", "wall_time_s", *GATES)
 PROGRESS = ("timestamp", "run_id", "example", "split", "status", "solver_s", "total_s",
             "qc", "zarr_MB", "disk_free_GB")
 
@@ -61,6 +63,46 @@ class Run:
     @property
     def marker(self):
         return self.store / ".verified"
+
+
+SPLIT_SEED = 20261215
+FIXED_SPLITS = ("ood", "contact_study")
+TWO_JOB_RAM_GB = float(os.environ.get("CRASH_TWO_JOB_RAM_GB", "1.2"))
+
+
+def assign_splits(rows, seed=SPLIT_SEED, fractions=(0.8, 0.1, 0.1)):
+    """Return run_id -> split, stable for a fixed plan.
+
+    OOD and contact-study rows keep their plan split. All other rows of an
+    example are ranked by sha256(f"{seed}:{run_id}"); the first round(10 %)
+    become test, the next round(10 %) val and the rest train. The ranking only
+    depends on the fixed plan, so splits never move while runs are appended.
+    Must stay identical to crashbench.data.splits.assign_splits.
+    """
+    out, groups = {}, defaultdict(list)
+    for row in rows:
+        if row["split"] in FIXED_SPLITS:
+            out[row["run_id"]] = row["split"]
+        else:
+            groups[row["example"]].append(row["run_id"])
+    for ids in groups.values():
+        ids.sort(key=lambda r: hashlib.sha256(f"{seed}:{r}".encode()).hexdigest())
+        n_test, n_val = round(len(ids) * fractions[2]), round(len(ids) * fractions[1])
+        for i, run_id in enumerate(ids):
+            out[run_id] = "test" if i < n_test else "val" if i < n_test + n_val else "train"
+    return out
+
+
+def plan_splits():
+    return _plan_splits(SIMS / "batch_plan.csv")
+
+
+@lru_cache(maxsize=4)
+def _plan_splits(path):
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8", newline="") as stream:
+        return assign_splits(list(csv.DictReader(stream)))
 
 
 def read_plan(examples=None, order="interleave", limit=None):
@@ -162,10 +204,11 @@ def remove_partial(path):
 
 
 def clean_animations(run):
+    keep_vtk = "test" in (run.split, plan_splits().get(run.run_id))
     for raw in run.folder.glob("*A[0-9][0-9][0-9]"):
-        if run.split != "test" or raw.with_suffix(".vtk").is_file():
+        if not keep_vtk or raw.with_suffix(".vtk").is_file():
             raw.unlink()
-    if run.split != "test":
+    if not keep_vtk:
         for vtk in run.folder.glob("*.vtk"):
             vtk.unlink()
 
@@ -265,8 +308,10 @@ def index_row(store):
     # Only promote numerical diagnostics. The store's top-level tags also
     # include plan and geometry flags that are independent of the QC rule.
     gates = {key: attrs["qc"].get(key) for key in GATES}
-    return {**attrs, **gates, "params": json.dumps(params, sort_keys=True),
-            "wall_time_s": wall_time}
+    row = {**attrs, **gates, "params": json.dumps(params, sort_keys=True), "wall_time_s": wall_time}
+    row["plan_split"] = attrs.get("split", "")
+    row["split"] = plan_splits().get(attrs["run_id"], row["plan_split"])
+    return row
 
 
 def reindex():
@@ -312,7 +357,9 @@ def execute(runs, jobs, min_free):
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         active = {}
         while True:
-            while len(active) < jobs and (run := next(queue, None)) is not None:
+            ram = psutil.virtual_memory().available / 1024**3
+            allowed = jobs if ram >= TWO_JOB_RAM_GB else 1
+            while len(active) < allowed and (run := next(queue, None)) is not None:
                 active[pool.submit(process, run, min_free, failures)] = run
             if not active:
                 break
