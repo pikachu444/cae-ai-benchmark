@@ -1,0 +1,38 @@
+index: data/index.csv
+data:
+  include_contact_study: false
+seed: 42
+stop: time_budget
+minutes: 10
+max_epochs: 300
+max_hours: 6
+patience: 8
+min_delta_rel: 0.01
+warmup_epochs: 5
+val_every_epochs: 1
+frames_per_run_per_epoch: 8
+val_frame_stride_ms: 2
+ar_frame_stride: 4
+batch_size: 1
+same_run_batches: false
+vram_target_gb: 12
+compile: false
+checkpoint_every_min: 20
+amp: true
+checkpointing: true
+lr: 0.0002
+weight_decay: 0.01
+rollout_steps: 2
+ar_pushforward: false
+ar_noise_std: 0.0
+log_every: 20
+weights: {displacement: 1.0, von_mises: 1.0, plastic_strain: 1.0}
+model: crashtral_s
+models:
+  crashtral_s: {size: S, patch_size: 48}
+  crashtral_m: {size: M, patch_size: 48}
+  meshgraphnet: {}
+  meshgraphnet_ar: {}
+  transolver: {}
+  geotransolver: {}
+  figconvunet: {}

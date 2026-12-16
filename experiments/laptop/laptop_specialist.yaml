@@ -1,0 +1,5 @@
+# Laptop RTX 3060 6 GB, same convergence settings as kaggle_specialist (crashbench 632aeea).
+extends: kaggle_specialist.yaml
+vram_target_gb: 4.5
+cache: none
+num_workers: 0

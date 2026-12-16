@@ -1,0 +1,211 @@
+"""Deterministic laptop training watcher (see HANDOFF.md).
+
+Waits for the FE batch to finish, then runs the laptop training queue step by
+step. Each step is one crashbench command; a finished step writes
+state/<step>.done so a restart continues where it stopped. Codex is called only
+in read-only mode to diagnose a step that failed twice. The watcher never stops
+other processes: when the GPU is busy it logs the holders and waits.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+STUDY = Path(__file__).resolve().parents[2]
+LAPTOP = STUDY / "experiments" / "laptop"
+STATE = LAPTOP / "state"
+RUNS = LAPTOP / "runs"
+LOG = STUDY / "logs" / "handoff_watch.log"
+CRASHBENCH = Path(r"C:\SourceCodes\crashbench-public")
+PY = STUDY / ".venv" / "Scripts" / "python.exe"
+DRIVE = Path(r"G:\내 드라이브\crashtral-study")
+DATA_DONE = DRIVE / "data_v1" / "DONE"
+R1 = DRIVE / "runs_r1"
+BATCH_PID = STUDY / "logs" / "batch_pid.txt"
+CONFIG = LAPTOP / "laptop_specialist.yaml"
+MIN_VRAM_MIB = 4608
+MIN_RAM_GIB = 3.0
+POLL_S = 600
+CODEX_MODEL = "gpt-6.3-astra"  # Astra6.3, the model taking over (HANDOFF.md)
+HEAVY = ["crashtral_m", "geotransolver", "figconvunet"]
+R1_EXAMPLES = ["E01", "E05", "E06", "E07", "E02"]
+
+
+def log(message: str) -> None:
+    line = f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}"
+    print(line, flush=True)
+    with LOG.open("a", encoding="utf-8") as stream:
+        stream.write(line + "\n")
+
+
+def pid_alive(pid: str) -> bool:
+    out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
+                         text=True, errors="replace").stdout
+    return pid in out
+
+
+def batch_finished() -> bool:
+    pid = BATCH_PID.read_text().strip() if BATCH_PID.is_file() else ""
+    return DATA_DONE.is_file() and not (pid and pid_alive(pid))
+
+
+def gpu_free() -> tuple[int, str]:
+    q = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                       capture_output=True, text=True).stdout.strip().splitlines()
+    apps = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory",
+                           "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
+    return (int(q[0]) if q else 0), apps.replace("\n", "; ")
+
+
+def ram_free_gib() -> float:
+    out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                          "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                         capture_output=True, text=True).stdout.strip()
+    return int(out) / 2**20 if out.isdigit() else 0.0
+
+
+def crashbench(*args: str) -> list[str]:
+    return [str(PY), "-B", "-m", "crashbench", *args]
+
+
+def sweep(models: list[str], examples: list[str]) -> list[str]:
+    return crashbench("sweep", "specialist", "--config", str(CONFIG), "--models", *models,
+                      "--examples", *examples, "--jobs-per-gpu", "1", "--device", "cuda:0",
+                      "--data-root", str(STUDY / "data"), "--output-dir", str(RUNS))
+
+
+def bench(model: str) -> list[str]:
+    return crashbench("bench", "--models", model, "--example", "E01", "--config", str(CONFIG),
+                      "--steps", "200", "--device", "cuda:0", "--data-root", str(STUDY / "data"),
+                      "--batch-size", "auto", "--vram-target-gb", "4.5", "--cache", "none",
+                      "--num-workers", "0")
+
+
+def queue() -> list[tuple[str, list[str]]]:
+    """Fixed order from PLAN.md. r1 follow-up steps are inserted when runs_r1/DONE appears."""
+    steps = [(f"bench_{m}", bench(m)) for m in ["meshgraphnet_ar", *HEAVY]]
+    steps += [(f"mgn_ar_{e}", sweep(["meshgraphnet_ar"], [e]))
+              for e in ["E01", "E05", "E06", "E07", "E02", "E03"]]
+    steps += [(f"heavy_{e}", sweep(HEAVY, [e])) for e in ["E03", "E04", "E08", "E09", "E10"]]
+    steps += [(f"mgn_ar_{e}", sweep(["meshgraphnet_ar"], [e])) for e in ["E04", "E08", "E09", "E10"]]
+    return steps
+
+
+def r1_steps() -> list[tuple[str, list[str]]]:
+    """Skip converged r1 pairs; seed unconverged ones with r1's last.pt and resume."""
+    steps = []
+    for example in R1_EXAMPLES:
+        for model in HEAVY:
+            source = R1 / example / model
+            summary = source / "run.json"
+            converged = False
+            if summary.is_file():
+                try:
+                    converged = bool(json.loads(summary.read_text(encoding="utf-8")).get("converged"))
+                except ValueError:
+                    pass
+            if converged:
+                continue
+            target = RUNS / f"{model}_specialist_{example}"
+            if (source / "last.pt").is_file() and not (target / "last.pt").is_file():
+                target.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source / "last.pt", target / "last.pt")
+                log(f"r1: copied last.pt for {model} {example}")
+            steps.append((f"r1_{model}_{example}", sweep([model], [example])))
+    return steps
+
+
+def wait_resources() -> None:
+    while True:
+        free, apps = gpu_free()
+        ram = ram_free_gib()
+        if free >= MIN_VRAM_MIB and ram >= MIN_RAM_GIB:
+            return
+        log(f"waiting: VRAM free {free} MiB (need {MIN_VRAM_MIB}), RAM free {ram:.1f} GiB "
+            f"(need {MIN_RAM_GIB}); GPU apps: {apps or 'none'}. Not stopping anything.")
+        time.sleep(POLL_S)
+
+
+def diagnose(name: str, tail: str) -> None:
+    prompt = (f"Read-only diagnosis. The laptop training step '{name}' in "
+              f"{STUDY} failed twice (see HANDOFF.md). Last output:\n{tail[-4000:]}\n"
+              "Explain the likely cause and the exact fix in Korean, in under 15 lines. "
+              "Do not modify files or stop processes.")
+    out = STUDY / "logs" / f"codex_diag_{name}.md"
+    try:
+        subprocess.run(["codex", "exec", "-m", CODEX_MODEL, "-s", "read-only", "--skip-git-repo-check", "-C", str(STUDY),
+                        "-o", str(out), prompt], timeout=1800, capture_output=True)
+        log(f"codex diagnosis written to {out}")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        log(f"codex diagnosis unavailable: {exc}")
+
+
+def run_step(name: str, command: list[str]) -> None:
+    done, failed = STATE / f"{name}.done", STATE / f"{name}.failed"
+    if done.is_file() or failed.is_file():
+        return
+    out_dir = STUDY / "logs" / "laptop_train"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH=str(CRASHBENCH / "src"))
+    for attempt in (1, 2):
+        wait_resources()
+        out = out_dir / f"{name}.log"
+        log(f"start {name} (attempt {attempt}) -> {out}")
+        started = time.time()
+        with out.open("a", encoding="utf-8") as stream:
+            code = subprocess.run(command, cwd=CRASHBENCH, env=env, stdout=stream,
+                                  stderr=subprocess.STDOUT).returncode
+        hours = (time.time() - started) / 3600
+        if code == 0:
+            done.write_text(f"{datetime.now():%Y-%m-%d %H:%M:%S} {hours:.2f} h\n", encoding="utf-8")
+            log(f"done {name} in {hours:.2f} h")
+            return
+        tail = out.read_text(encoding="utf-8", errors="replace")[-6000:]
+        log(f"FAILED {name} exit {code} after {hours:.2f} h"
+            + (" (CUDA OOM)" if "out of memory" in tail.lower() else ""))
+        time.sleep(120)
+    failed.write_text(tail, encoding="utf-8")
+    diagnose(name, tail)
+
+
+def main() -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    RUNS.mkdir(parents=True, exist_ok=True)
+    (STUDY / "logs" / "handoff_watch.pid").write_text(str(os.getpid()))
+    log(f"watcher started pid {os.getpid()}")
+    while not batch_finished():
+        log("waiting for FE batch: data_v1/DONE missing or batch process still running")
+        time.sleep(POLL_S)
+    log("FE batch finished")
+    pending = queue()
+    r1_added = False
+    while pending:
+        if not r1_added and (R1 / "DONE").is_file():
+            r1_added = True
+            extra = r1_steps()
+            log(f"runs_r1/DONE found: {len(extra)} unconverged r1 pairs queued next")
+            pending = extra + pending
+        name, command = pending.pop(0)
+        run_step(name, command)
+        if not pending and not r1_added:
+            log("queue empty; waiting for runs_r1/DONE")
+            while not (R1 / "DONE").is_file():
+                time.sleep(POLL_S)
+            r1_added = True
+            pending = r1_steps()
+    log("all laptop steps finished; see logs/laptop_train and experiments/laptop/runs")
+
+
+if __name__ == "__main__":
+    if "--once" in sys.argv:
+        STATE.mkdir(parents=True, exist_ok=True)
+        log(f"check: batch_finished={batch_finished()} gpu={gpu_free()} ram={ram_free_gib():.1f} GiB "
+            f"r1_done={(R1 / 'DONE').is_file()} steps={len(queue())}")
+    else:
+        main()

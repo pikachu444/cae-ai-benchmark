@@ -1,0 +1,3 @@
+# Use --example E01 through E10, one run per design. E01 is the smoke default.
+regime: specialist
+examples: [E01, E02, E03, E04, E05, E06, E07, E08, E09, E10]
