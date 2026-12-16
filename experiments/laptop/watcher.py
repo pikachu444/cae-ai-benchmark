@@ -11,11 +11,13 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -162,30 +164,80 @@ def queue() -> list[tuple[str, list[str]]]:
     return steps
 
 
-def r1_steps() -> list[tuple[str, list[str]]]:
-    """Skip converged r1 pairs; seed unconverged ones with r1's last.pt and resume."""
-    steps = []
+@dataclass(frozen=True)
+class R1Decision:
+    example: str
+    model: str
+    epochs: int | None
+    stopped_by: str
+    action: str
+
+
+def read_summary(path: Path) -> dict | list:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, (dict, list)) else {}
+
+
+def r1_action(info: dict, reason: str, epochs: int | None, checkpoint: bool) -> str:
+    # Older runs have only a stop reason. An explicit false must still win.
+    converged = info.get("converged")
+    if "converged" not in info:
+        key = re.sub(r"[^a-z0-9]", "", reason.lower())
+        if "earlystop" in key or "patience" in key:
+            converged = True
+        elif key.startswith(("epoch", "maxepoch", "time", "maxtime", "walltime",
+                             "maxhour", "budget", "hourlimit", "maxstep")):
+            converged = False
+    if converged is True and epochs is not None:
+        return "보고만 (15 미만)" if epochs < 15 else "건너뜀"
+    if converged is False:
+        return "재개" if checkpoint else "새로 학습"
+    return "판정 보류"
+
+
+def r1_decisions() -> list[R1Decision]:
+    """Read-only plan shared by --once and the live queue."""
+    summary = read_summary(R1 / "summary.json")
+    rows = {(r.get("example"), r.get("model")): r for r in summary if isinstance(r, dict)}
+    decisions = []
     for example in R1_EXAMPLES:
         for model in HEAVY:
             source = R1 / example / model
-            summary = source / "run.json"
-            converged = False
-            if summary.is_file():
-                try:
-                    info = json.loads(summary.read_text(encoding="utf-8"))
-                    # r1 ran an older crashbench without the converged field;
-                    # early stopping is convergence there.
-                    converged = bool(info.get("converged")) or info.get("stopped_by") == "early_stopping"
-                except ValueError:
-                    pass
-            if converged:
-                continue
+            run = read_summary(source / "run.json")
+            row = rows.get((example, model), {})
+            info = row | run if isinstance(run, dict) else row
+            reason = str(info.get("stopped_by") or info.get("stop_reason") or info.get("termination_reason") or "-")
+            count = info.get("epochs", info.get("epochs_trained", info.get("epoch")))
+            epochs = int(count) if str(count).isdecimal() else None
             target = RUNS / f"{model}_specialist_{example}"
-            if (source / "last.pt").is_file() and not (target / "last.pt").is_file():
-                target.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source / "last.pt", target / "last.pt")
+            checkpoint = (target / "last.pt").is_file() or (source / "last.pt").is_file()
+            action = r1_action(info, reason, epochs, checkpoint)
+            decisions.append(R1Decision(example, model, epochs, reason, action))
+    return decisions
+
+
+def r1_steps() -> list[tuple[str, list[str]]]:
+    steps = []
+    for item in r1_decisions():
+        example, model = item.example, item.model
+        if item.action == "건너뜀":
+            continue
+        if item.action not in ("재개", "새로 학습"):
+            log(f"r1: {example} {model} {item.action} epochs={item.epochs} stopped_by={item.stopped_by}")
+            continue
+        source = R1 / example / model / "last.pt"
+        target = RUNS / f"{model}_specialist_{example}" / "last.pt"
+        if item.action == "재개":
+            if not target.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
                 log(f"r1: copied last.pt for {model} {example}")
-            steps.append((f"r1_{model}_{example}", sweep([model], [example])))
+        else:
+            log(f"r1: {example} {model} no last.pt, training from scratch (새로 학습)")
+        steps.append((f"r1_{model}_{example}", sweep([model], [example])))
     return steps
 
 
@@ -280,8 +332,14 @@ def main() -> None:
 
 if __name__ == "__main__":
     if "--once" in sys.argv:
-        STATE.mkdir(parents=True, exist_ok=True)
+        r1_done = (R1 / "DONE").is_file()
         log(f"check: batch_finished={batch_finished()} gpu={gpu_free()} ram={ram_free_gib():.1f} GiB "
-            f"r1_done={(R1 / 'DONE').is_file()} steps={len(queue())}")
+            f"r1_done={r1_done} steps={len(queue())}")
+        if r1_done:
+            print("| 예제 | 모델 | epoch | stopped_by | 판정 |")
+            print("|---|---|---:|---|---|")
+            for item in r1_decisions():
+                count = item.epochs if item.epochs is not None else "-"
+                print(f"| {item.example} | {item.model} | {count} | {item.stopped_by} | {item.action} |")
     else:
         main()
