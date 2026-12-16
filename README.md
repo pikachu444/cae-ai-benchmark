@@ -45,6 +45,8 @@ The optional `.[physicsnemo]` extra adds four baseline families and requires com
 
 ## Native runs
 
+**Solver policy.** OpenCourant is the default and the only solver used to produce ground-truth data (`crashbench sim run` defaults to `--solver opencourant`). LS-DYNA and Abaqus adapters exist only for small solver cross-checks; self-built OpenRadioss binaries are not used.
+
 Copy `configs/paths.example.yaml` to ignored `configs/paths.yaml`. Set `opencourant_root` to the directory containing `exec`, `extlib` and `hm_cfg_files`, and set the actual `opencourant_version`. `CRASHBENCH_OPENCOURANT_ROOT` and `CRASHBENCH_OPENCOURANT_VERSION` take precedence. No solver is bundled. Use a clean directory per job.
 
 ```sh
