@@ -9,7 +9,9 @@ def _mean(values: Tensor, groups: Tensor, count: int) -> Tensor:
     # Pool in fp32, including under autocast.
     sums = values.new_zeros((count, values.size(1)), dtype=torch.float32)
     sums.index_add_(0, groups, values.float())
-    return sums / torch.bincount(groups, minlength=count)[:, None]
+    # The segment count is already known. Avoid a GPU-to-host maximum in bincount.
+    sizes = groups.new_zeros((count,)).index_add_(0, groups, torch.ones_like(groups))
+    return sums / sizes[:, None]
 
 
 def _mlp(inputs, hidden, outputs):

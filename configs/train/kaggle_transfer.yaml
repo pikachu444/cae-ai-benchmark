@@ -1,0 +1,3 @@
+extends: transfer.yaml
+stop: convergence
+batch_size: auto

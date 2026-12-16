@@ -18,6 +18,19 @@ from crashbench.data import CrashDataset, FIELDS, FieldStats
 from .metrics import Errors
 
 
+def _score_frames(times: torch.Tensor, split: str, cfg: dict) -> range | list[int]:
+    """Take the first stored frame to reach each grid point, and the final frame once."""
+    if split != "val" or cfg.get("stop") != "convergence":
+        return range(1, len(times))
+    stride = cfg.get("val_frame_stride_ms", 2.0)
+    if not math.isfinite(stride) or stride <= 0:
+        raise ValueError("val_frame_stride_ms must be finite and positive")
+    grid = ((times - times[0]) / stride).floor()
+    crossed = grid[1:] > grid[:-1]
+    crossed[-1] = True
+    return (crossed.nonzero().flatten() + 1).tolist()
+
+
 @torch.no_grad()
 def evaluate(
     model: torch.nn.Module, data: CrashDataset, stats: FieldStats, cfg: dict, device: torch.device
@@ -27,8 +40,9 @@ def evaluate(
         raise ValueError(f"no runs in split {data.split}")
     model.eval()
     total, by_part, by_time = Errors(), defaultdict(Errors), []
-    loss_sum = 0.0
+    loss_sum = one_step_sum = 0.0
     ar = cfg["model"] == "meshgraphnet_ar"
+    score_one_step = ar and data.split == "val"
     for i, run in enumerate(data.runs):
         times = data.times(i)
         sample = data.sample(i, 0)
@@ -37,34 +51,53 @@ def evaluate(
         seed = sample.to(device)
         mesh, params = seed.mesh, seed.params
         if ar:
-            state = initial_state(seed, stats)
-        for j in range(1, len(times)):
+            state = observed = initial_state(seed, stats)
+            previous_time = seed.time
+        for step, j in enumerate(_score_frames(times, data.split, cfg)):
             sample = data.sample(i, j)
             t = sample.time.to(device)
-            targets = {k: v.to(device) for k, v in sample.targets.items()}
+            target = stats.normalize({k: v.to(device) for k, v in sample.targets.items()})
             with torch.autocast(device.type, enabled=cfg["amp"] and device.type == "cuda"):
                 if ar:
-                    state = advance(model, mesh, params, t, state, (times[j] - times[j - 1]).to(device))
-                    out = state
+                    dt = t - previous_time
+                    out = advance(model, mesh, params, t, state, dt)
+                    if score_one_step:
+                        # Both paths use the known initial condition for their first forecast.
+                        one_step = out if step == 0 else advance(model, mesh, params, t, observed, dt)
+                    state, previous_time = out, t
                 else:
                     out = model(mesh, params, t)
-            loss = weighted_mse(out, stats.normalize(targets), cfg["weights"]).item()
+            loss = weighted_mse(out, target, cfg["weights"]).item()
             if not math.isfinite(loss):
                 raise FloatingPointError(f"nonfinite prediction in {run.run_id} at frame {j}")
             loss_sum += loss
+            diagnostics = {}
+            if score_one_step:
+                one_step_loss = weighted_mse(one_step, target, cfg["weights"]).item()
+                if not math.isfinite(one_step_loss):
+                    raise FloatingPointError(f"nonfinite one-step prediction in {run.run_id} at frame {j}")
+                one_step_sum += one_step_loss
+                diagnostics.update(rollout_loss=loss, one_step_loss=one_step_loss)
+                # Only this diagnostic gets observed states. Velocity uses the same
+                # backward difference as a noninitial training window.
+                velocity = (target["displacement"] - observed["displacement"]) / dt
+                observed = dict(target, velocity=velocity)
             physical = stats.physical(out)
             squared = [(physical[k].cpu() - sample.targets[k]).double().square() for k in FIELDS]
             total.add(squared)
             frame = Errors()
             frame.add(squared)
             by_time.append(dict(example=run.example, run_id=run.run_id, frame=j,
-                                time_ms=float(times[j]), **frame.result()))
+                                time_ms=float(times[j]), **frame.result(), **diagnostics))
             for pid, mask in masks.items():
                 by_part[(run.example, pid)].add(squared, mask)
-    return dict(split=data.split, runs=len(data), loss=loss_sum / len(by_time),
-                overall=total.result(), per_time=by_time,
-                per_part=[dict(example=example, part_id=pid, **errors.result())
-                          for (example, pid), errors in sorted(by_part.items())])
+    report = dict(split=data.split, runs=len(data), loss=loss_sum / len(by_time),
+                  overall=total.result(), per_time=by_time,
+                  per_part=[dict(example=example, part_id=pid, **errors.result())
+                            for (example, pid), errors in sorted(by_part.items())])
+    if score_one_step:
+        report.update(rollout_loss=report["loss"], one_step_loss=one_step_sum / len(by_time))
+    return report
 
 
 def evaluate_checkpoint(
@@ -99,7 +132,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--device", default="cpu", help="cpu, cuda or cuda:<index>")
     args = parser.parse_args(argv)
     report = evaluate_checkpoint(args.directory, args.split, args.device, args.index, data_root=args.data_root)
-    print(json.dumps({k: report[k] for k in ("split", "runs", "loss", "overall")}, indent=2))
+    keys = ("split", "runs", "loss", "rollout_loss", "one_step_loss", "overall")
+    print(json.dumps({k: report[k] for k in keys if k in report}, indent=2))
 
 
 if __name__ == "__main__":

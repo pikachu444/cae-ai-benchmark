@@ -12,6 +12,23 @@ def _segment_csr(src, indptr, reduce="sum"):
     return torch.segment_reduce(src, reduce, offsets=indptr)
 
 
+def fallback_scatter():
+    """Select the vectorized reduction also measured by the scatter benchmark.
+
+    PhysicsNeMo supplies dim_size=nfeat.shape[0], so neither backend has to
+    read the largest destination index back from the GPU.
+    """
+    try:
+        from torch_geometric.utils import scatter
+    except (ImportError, OSError):
+        try:
+            from torch_scatter_shim.torch_scatter import scatter
+        except ModuleNotFoundError:
+            # Running from the checkout with PYTHONPATH=src.
+            from third_party.torch_scatter_shim.torch_scatter import scatter
+    return scatter
+
+
 def _backend():
     try:
         import torch_scatter
@@ -21,18 +38,9 @@ def _backend():
     except (ImportError, OSError):
         pass
 
-    try:
-        from torch_geometric.utils import scatter
-    except (ImportError, OSError):
-        try:
-            from torch_scatter_shim.torch_scatter import scatter
-        except ModuleNotFoundError:
-            # Running from the checkout with PYTHONPATH=src.
-            from third_party.torch_scatter_shim.torch_scatter import scatter
-
     backend = ModuleType("torch_scatter")
     backend.__spec__ = ModuleSpec(backend.__name__, loader=None)
-    backend.scatter = scatter
+    backend.scatter = fallback_scatter()
     backend.segment_csr = _segment_csr
     return backend
 

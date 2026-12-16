@@ -6,17 +6,18 @@ from math import pi
 
 import torch
 from torch import Tensor, nn
+from torch.nn.utils.rnn import pad_sequence
 from .backbone import Block
 from .decoders import MotionDecoder
 from .tokenizer import _mean, _mlp, shell_features
 from torch.utils.checkpoint import checkpoint
 
 from crashbench.data import Mesh, PARAM_DIM
-from .patching import PatchLayout, build_patches
+from .patching import PatchLayout, build_patches, pack_meshes
 
 
 class CrashtralLite(nn.Module):
-    """One undeformed mesh and one query in ms, returning normalized fields.
+    """Undeformed meshes and time queries in ms, returning normalized fields.
 
     Seven octave pairs from pi/64 plus time/32 give 15 time features.
     Positions use 100 mm assembly, 32 mm patch and 4 mm edge scales.
@@ -65,10 +66,8 @@ class CrashtralLite(nn.Module):
         layout = self._layouts[key]
         return layout if not mesh.coords.is_cuda else layout.to(mesh.coords.device)
 
-    def forward(self, mesh: Mesh, params: Tensor, time: Tensor, *,
-                previous: dict[str, Tensor] | None = None, dt: Tensor | None = None) -> dict[str, Tensor]:
-        """Predict normalized displacement, stress and plastic strain at one time."""
-        layout = self.layout(mesh)
+    def _encode(self, mesh: Mesh, layout: PatchLayout):
+        """Encode geometry once per batch, independent of the query times."""
         features, patch_centers, part_centers = shell_features(mesh, layout)
         patch_count, part_count = len(patch_centers), len(part_centers)
         patch = _mean(self.point(features), layout.element_patch, patch_count)
@@ -76,20 +75,64 @@ class CrashtralLite(nn.Module):
         ends = mesh.coords[mesh.pairs]
         weld = self.connector(torch.cat((ends.mean(1) / 100,
                                          (ends[:, 0] - ends[:, 1]).abs() / 4), -1))
-        tokens = torch.cat((patch + self.position(patch_centers / 100) + self.kind[0],
-                            part + self.position(part_centers / 100) + self.kind[1],
-                            self.global_token(params)[None] + self.kind[2],
-                            weld + self.kind[3]))
+        patch = patch + self.position(patch_centers / 100) + self.kind[0]
+        part = part + self.position(part_centers / 100) + self.kind[1]
+        return (features, patch_centers, part_centers), (patch, part, weld + self.kind[3])
+
+    def forward(self, mesh: Mesh | list[Mesh], params: Tensor, time: Tensor, *,
+                previous: dict[str, Tensor] | None = None, dt: Tensor | None = None
+                ) -> dict[str, Tensor] | list[dict[str, Tensor]]:
+        """Batch sparse geometry as disjoint segments and pad the smaller token sequences."""
+        single = isinstance(mesh, Mesh)
+        meshes = [mesh] if single else mesh
+        if single:
+            params = params[None]
+        if not meshes or len(meshes) != len(params) or time.numel() != len(meshes):
+            raise ValueError("expected one parameter vector and query time per mesh")
+        unique = {id(m): m for m in meshes}
+        routing = {key: self.layout(m) for key, m in unique.items()}
+        layouts = [routing[id(m)] for m in meshes]
+        packed, layout = pack_meshes(meshes, layouts)
+        patches = [len(item.patch_part) for item in layouts]
+        parts = [len(item.part_ids) for item in layouts]
+        global_tokens = self.global_token(params) + self.kind[2]
+        if len(unique) == 1:
+            # Reuse the differentiable point, patch, part and weld embeddings for all frames.
+            geometry, (patch, part, weld) = self._encode(meshes[0], layouts[0])
+            if len(meshes) > 1:
+                geometry = tuple(t.repeat(len(meshes), 1) for t in geometry)
+            tokens = torch.cat((patch.expand(len(meshes), -1, -1), part.expand(len(meshes), -1, -1),
+                                global_tokens[:, None], weld.expand(len(meshes), -1, -1)), 1)
+        else:
+            geometry, (patch, part, weld) = self._encode(packed, layout)
+            segments = zip(patch.split(patches), part.split(parts),
+                           weld.split([len(m.pairs) for m in meshes]), strict=True)
+            tokens = pad_sequence([torch.cat((p, r, g[None], w))
+                                   for (p, r, w), g in zip(segments, global_tokens, strict=True)],
+                                  batch_first=True)
+        time = time.reshape(-1, 1)
         phase = time * self.frequencies
-        condition = self.condition(torch.cat((params, time.reshape(1) / 32,
-                                              phase.sin(), phase.cos())))
+        condition = self.condition(torch.cat((params, time / 32, phase.sin(), phase.cos()), -1))
         for block in self.blocks:
             if self.training and self.checkpointing:
                 tokens = checkpoint(block, tokens, condition, layout.allowed, use_reentrant=False)
             else:
                 tokens = block(tokens, condition, layout.allowed)
-        patch, part = self.norm(tokens[:patch_count + part_count]).split((patch_count, part_count))
+        # Drop global, weld and padding tokens before applying the disjoint decoder.
+        trunk = self.norm(torch.cat([row[:p + r] for row, p, r in zip(tokens, patches, parts, strict=True)]))
+        sizes = [size for pair in zip(patches, parts, strict=True) for size in pair]
+        blocks = trunk.split(sizes)
+        patch, part = torch.cat(blocks[::2]), torch.cat(blocks[1::2])
+        output = self._decode(packed, layout, patch, part, *geometry)
+        if single:
+            return output
+        nodes = [len(m.coords) for m in meshes]
+        shells = [len(m.shells) for m in meshes]
+        fields = {k: v.split(nodes if k == "displacement" else shells) for k, v in output.items()}
+        return [{k: chunks[i] for k, chunks in fields.items()} for i in range(len(meshes))]
 
+    def _decode(self, mesh: Mesh, layout: PatchLayout, patch: Tensor, part: Tensor,
+                features: Tensor, patch_centers: Tensor, part_centers: Tensor) -> dict[str, Tensor]:
         # Sparse node-to-patch cross-attention. Distance is a soft locality prior.
         near = layout.node_patches.clamp_min(0)
         local = mesh.coords[:, None] - patch_centers[near]

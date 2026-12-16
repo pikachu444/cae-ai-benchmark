@@ -1,0 +1,2 @@
+extends: kaggle_transfer.yaml
+finetune: {mode: full, rank: 16, alpha: 32, targets: [qkv, out, ff]}

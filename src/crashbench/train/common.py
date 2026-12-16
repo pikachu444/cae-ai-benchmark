@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -30,14 +31,8 @@ def configure_data(cfg: dict, data_root: str | Path | None, index: str | Path | 
     return cfg
 
 
-def select_device(name: str) -> torch.device:
-    """Use CPU directly or check memory before CUDA allocation."""
-    if name == "cpu":
-        return torch.device("cpu")
-    device = torch.device(name)
-    if device.type != "cuda":
-        raise ValueError("use cpu, cuda or cuda:<index>")
-    index = device.index or 0
+def gpu_id(index: int) -> str:
+    """Map a torch CUDA ordinal to the identifier used by nvidia-smi."""
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
     gpu = str(index)
     if visible and visible != "-1":
@@ -45,16 +40,30 @@ def select_device(name: str) -> torch.device:
         if index >= len(ids):
             raise ValueError(f"cuda:{index} is outside CUDA_VISIBLE_DEVICES")
         gpu = ids[index].strip()
+    return gpu
+
+
+def select_device(name: str, vram_target_gb: float | None = None) -> torch.device:
+    """Use CPU directly or check memory before CUDA allocation."""
+    if name == "cpu":
+        return torch.device("cpu")
+    device = torch.device(name)
+    if device.type != "cuda":
+        raise ValueError("use cpu, cuda or cuda:<index>")
+    index = device.index or 0
+    gpu = gpu_id(index)
     free = int(subprocess.check_output(
         ["nvidia-smi", f"--id={gpu}", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
         text=True, timeout=10,
     ).splitlines()[0])
-    if free < 4608:
-        raise RuntimeError(f"GPU has {free} MiB free, need at least 4608 MiB")
+    target = vram_target_gb * 1024 if vram_target_gb is not None else 4800
+    required = min(4608, math.ceil(target + 384))
+    if free < required:
+        raise RuntimeError(f"GPU has {free} MiB free, need at least {required} MiB")
     torch.cuda.set_device(index)
     total = torch.cuda.get_device_properties(index).total_memory
     # Leave headroom for the CUDA context and allocations beyond the torch pool.
-    ceiling = min(4800, free - 384) * 2**20
+    ceiling = min(target, free - 384) * 2**20
     torch.cuda.set_per_process_memory_fraction(min(1.0, ceiling / total), index)
     return torch.device("cuda", index)
 

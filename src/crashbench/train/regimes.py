@@ -52,10 +52,14 @@ def resolve(cfg: dict, model: str | None, example: str | None, pair: str | None,
             cfg["name"] += "_lora"
         elif stage == "scratch":
             cfg["counterpart"] += "_lora"
-    if (cfg.get("max_steps") is None and cfg["minutes"] <= 0) or cfg["rollout_steps"] < 1:
+    if (cfg.get("max_steps") is None and cfg.get("stop", "time_budget") == "time_budget"
+            and cfg["minutes"] <= 0) or cfg["rollout_steps"] < 1:
         raise ValueError("budget and rollout length must be positive")
     if set(cfg["weights"]) != set(FIELDS) or min(cfg["weights"].values()) < 0 or not sum(cfg["weights"].values()):
         raise ValueError("supply nonnegative field weights with at least one positive value")
+    if cfg.get("stop") == "convergence":
+        # Legacy Python clients select time mode by overriding the resolved minutes.
+        cfg["profile_minutes"] = cfg.get("minutes")
     return cfg
 
 

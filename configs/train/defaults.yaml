@@ -2,7 +2,21 @@ index: data/index.csv
 data:
   include_contact_study: false
 seed: 42
+stop: time_budget
 minutes: 10
+max_epochs: 300
+max_hours: 6
+patience: 8
+min_delta_rel: 0.01
+warmup_epochs: 5
+val_every_epochs: 1
+frames_per_run_per_epoch: 8
+val_frame_stride_ms: 2
+ar_frame_stride: 4
+batch_size: 1
+same_run_batches: false
+vram_target_gb: 12
+compile: false
 checkpoint_every_min: 20
 amp: true
 checkpointing: true

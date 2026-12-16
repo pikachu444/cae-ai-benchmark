@@ -17,11 +17,12 @@ class Block(nn.Module):
         self.ff = _mlp(width, 4 * width, width)
 
     def forward(self, tokens: Tensor, condition: Tensor, allowed: Tensor) -> Tensor:
-        """Apply masked attention and conditioned residual updates."""
-        scale, shift, ff_scale, ff_shift = self.modulate(condition).chunk(4, -1)
+        """Each sample has its own modulation vector and token visibility mask."""
+        batch, length, _ = tokens.shape
+        scale, shift, ff_scale, ff_shift = self.modulate(condition)[:, None].chunk(4, -1)
         x = self.norm(tokens) * (1 + scale) + shift
-        qkv = self.qkv(x).reshape(len(x), 3, self.heads, -1)
-        q, k, v = qkv.permute(1, 2, 0, 3).unsqueeze(1).unbind(0)
+        qkv = self.qkv(x).reshape(batch, length, 3, self.heads, -1)
+        q, k, v = qkv.permute(2, 0, 3, 1, 4).unbind(0)
         context = F.scaled_dot_product_attention(q, k, v, attn_mask=allowed)
         tokens = tokens + self.out(context.transpose(1, 2).reshape_as(tokens))
         return tokens + self.ff(self.norm(tokens) * (1 + ff_scale) + ff_shift)

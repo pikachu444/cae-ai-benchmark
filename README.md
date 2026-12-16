@@ -65,11 +65,14 @@ A zero solver exit is not a QC pass. Standalone conversion verifies against nati
 Use `crashbench sim batch --reindex` to assign stable splits from the full plan.
 These commands expect populated splits in `data/index.csv`. CPU is the default.
 Use `--resume auto` to continue an unfinished run from `last.pt`. Finished runs are protected.
-See [Kaggle training](docs/kaggle.md) for private data packaging, two-GPU jobs and restartable sweeps.
+The Kaggle profiles train until validation plateaus, with epoch and training-hour caps.
+See [Kaggle training](docs/kaggle.md) for dataset staging, throughput calibration and restartable sweeps.
 
 ```sh
 crashbench train configs/train/specialist.yaml --example E01 --model crashtral_s
-crashbench sweep specialist --examples E01..E10 --models crashtral_s crashtral_m --budget-min 18
+crashbench estimate --examples E01 E05 --max-epochs 300
+crashbench bench --models crashtral_s --example E01 --batch-size 2 --steps 5
+crashbench sweep specialist --examples E01 E05 --models crashtral_s crashtral_m --max-epochs 300 --patience 8
 crashbench eval experiments/runs/crashtral_s_specialist_E01 --split test
 crashbench train configs/train/generalist.yaml
 crashbench train configs/train/transfer_full.yaml --pair E01_E05 --stage pretrain

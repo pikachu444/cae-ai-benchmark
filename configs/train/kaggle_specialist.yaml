@@ -1,4 +1,5 @@
 extends: specialist.yaml
-# Each (example, model) gets the same total training time across sessions.
+stop: convergence
+# Retained for explicit time-budget runs.
 minutes: 18
-checkpoint_every_min: 20
+batch_size: auto

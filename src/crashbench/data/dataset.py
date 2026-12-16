@@ -143,6 +143,11 @@ class CrashDataset(Dataset):
             random.Random(seed).shuffle(self.runs)
             self.runs = self.runs[:limit]
         self._cache = OrderedDict()
+        self.cache_ram = False
+
+    def __getstate__(self):
+        # Workers reopen handles locally. Decoded RAM tensors are safe to share.
+        return dict(vars(self), _cache=self._cache if self.cache_ram else OrderedDict())
 
     def __len__(self):
         return len(self.runs)
@@ -164,8 +169,10 @@ class CrashDataset(Dataset):
             dims = mesh.coords.shape if name == "displacement" else mesh.part_id.shape
             if array.shape != (len(time), *dims):
                 raise ValueError(f"invalid {name} shape in {run.path}")
+        if self.cache_ram:
+            fields = {k: torch.as_tensor(a[:], dtype=torch.float32) for k, a in fields.items()}
         self._cache[run] = mesh, params, time, fields
-        if len(self._cache) > 8:
+        if not self.cache_ram and len(self._cache) > 8:
             self._cache.popitem(last=False)
         return self._cache[run]
 
@@ -173,10 +180,14 @@ class CrashDataset(Dataset):
         """Read the stored animation clock, including any stop-window truncation."""
         return self._open(i)[2]
 
-    def sample(self, i: int, frame: int | slice) -> Sample:
+    def sample(self, i: int, frame: int | slice | list[int]) -> Sample:
         """Read a frame or slice without materializing the rest of the trajectory."""
         mesh, params, time, fields = self._open(i)
-        targets = {k: torch.as_tensor(a[frame], dtype=torch.float32) for k, a in fields.items()}
+        targets = {}
+        for k, array in fields.items():
+            if isinstance(frame, list) and not isinstance(array, torch.Tensor):
+                array = array.oindex
+            targets[k] = torch.as_tensor(array[frame], dtype=torch.float32)
         if not all(v.isfinite().all() for v in targets.values()):
             raise ValueError(f"nonfinite targets in {self.runs[i].path}")
         return Sample(mesh, params, time[frame], targets)

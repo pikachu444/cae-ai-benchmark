@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import torch
 
-from crashbench.models.baselines._scatter import _backend, physicsnemo_scatter
+from crashbench.models.baselines._scatter import _backend, fallback_scatter, physicsnemo_scatter
 
 
 class ScatterTests(unittest.TestCase):
@@ -48,3 +48,23 @@ class ScatterTests(unittest.TestCase):
         torch.testing.assert_close(mean, torch.tensor([[2., 3.], [0., 0.], [7., 8.], [0., 0.]]))
         mean.sum().backward()
         torch.testing.assert_close(edges.grad, torch.tensor([[.5, .5], [.5, .5], [1., 1.]]))
+
+    def test_fallbacks_match_dense_incidence_matrix_and_gradients(self):
+        # Include repeated destinations and empty nodes in both disjoint graphs.
+        dest = torch.tensor([1, 0, 1, 3, 5, 3, 3, 5])
+        incidence = torch.nn.functional.one_hot(dest, num_classes=7).T.float()
+        edges = torch.linspace(-2, 3, 40).reshape(8, 5).requires_grad_()
+        upstream = torch.linspace(-1, 1, 35).reshape(7, 5)
+        selected = fallback_scatter()
+        with patch.dict(sys.modules, {"torch_geometric.utils": None}):
+            pure = fallback_scatter()
+        for scatter in (selected, pure):
+            for reduction in ("sum", "mean"):
+                with self.subTest(backend=scatter.__module__, reduction=reduction):
+                    matrix = incidence
+                    if reduction == "mean":
+                        matrix = matrix / matrix.sum(dim=1, keepdim=True).clamp_min(1)
+                    result = scatter(edges, dest, dim=0, dim_size=7, reduce=reduction)
+                    torch.testing.assert_close(result, matrix @ edges)
+                    grad, = torch.autograd.grad(result, edges, upstream)
+                    torch.testing.assert_close(grad, matrix.T @ upstream)

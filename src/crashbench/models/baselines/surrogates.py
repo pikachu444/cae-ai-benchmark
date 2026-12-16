@@ -6,6 +6,8 @@ material boundary need not be averaged away in the targets.
 """
 from __future__ import annotations
 
+from collections import defaultdict
+from itertools import accumulate
 import math
 
 import torch
@@ -23,10 +25,10 @@ _GLOBAL = PARAM_DIM + 5  # impact parameters, time ramp and two Fourier pairs
 _STATE = 9  # displacement, velocity, two shell fields, step duration
 
 
-def _to_nodes(mesh: Mesh, values: Tensor) -> Tensor:
+def _to_nodes(shells: Tensor, num_nodes: int, values: Tensor) -> Tensor:
     """Average the incident shells, leaving isolated nodes at zero."""
-    index = mesh.shells.reshape(-1, 1).expand(-1, values.shape[1])
-    result = values.new_zeros((len(mesh.coords), values.shape[1]))
+    index = shells.reshape(-1, 1).expand(-1, values.shape[1])
+    result = values.new_zeros((num_nodes, values.shape[1]))
     return result.scatter_reduce_(
         0, index, values.repeat_interleave(4, dim=0), "mean", include_self=False
     )
@@ -48,16 +50,14 @@ def _local_features(mesh: Mesh) -> tuple[Tensor, Tensor]:
     weld = mesh.coords.new_zeros((len(mesh.coords), 5))
     weld.index_add_(0, src, torch.cat((torch.ones_like(partner), offset, partner), 1))
     local = torch.cat(
-        (mesh.coords / 100, _to_nodes(mesh, shell), mesh.node_part[:, None] / 10, weld),
+        (mesh.coords / 100, _to_nodes(mesh.shells, len(mesh.coords), shell), mesh.node_part[:, None] / 10, weld),
         dim=1,
     )
     return local, shell
 
 
-def _graph(mesh: Mesh):
+def _edges(mesh: Mesh) -> tuple[Tensor, Tensor]:
     """Unique bidirectional perimeter edges and explicit, flagged weld edges."""
-    from torch_geometric.data import Data
-
     n = len(mesh.coords)
     i, j = mesh.shells.flatten(), mesh.shells.roll(-1, dims=1).flatten()
     ids = torch.unique(torch.minimum(i, j) * n + torch.maximum(i, j))
@@ -69,13 +69,32 @@ def _graph(mesh: Mesh):
     is_weld = delta.new_zeros((len(edges), 1))
     is_weld[len(sides):] = 1
     attr = torch.cat((delta, delta.norm(dim=1, keepdim=True), is_weld.repeat(2, 1)), 1)
-    return Data(edge_index=edge_index, num_nodes=n), attr
+    return edge_index, attr
+
+
+def _per_mesh(meshes: list[Mesh], extract):
+    """Reuse geometry for frames of one run without retaining GPU tensors across batches."""
+    cache = {}
+    for mesh in meshes:
+        key = id(mesh)
+        if key not in cache:
+            cache[key] = extract(mesh)
+        yield cache[key]
+
+
+def _graph(meshes: list[Mesh], offsets: list[int], batch: Tensor):
+    """Build a disjoint PyG graph, computing shared frames' topology just once."""
+    from torch_geometric.data import Data
+
+    edges, attributes = zip(*_per_mesh(meshes, _edges))
+    edge_index = torch.cat([edge + offset for edge, offset in zip(edges, offsets, strict=True)], 1)
+    return Data(edge_index=edge_index, num_nodes=len(batch), batch=batch), torch.cat(attributes)
 
 
 def _condition(params: Tensor, time: Tensor) -> Tensor:
-    ramp = time.reshape(1) / 20  # milliseconds, fixed across trajectories
-    phase = math.pi * torch.cat((ramp, 4 * ramp))
-    return torch.cat((params, ramp, phase.sin(), phase.cos()))
+    ramp = time.reshape(-1, 1) / 20  # milliseconds, fixed across trajectories
+    phase = math.pi * torch.cat((ramp, 4 * ramp), 1)
+    return torch.cat((params, ramp, phase.sin(), phase.cos()), 1)
 
 
 class _Baseline(nn.Module):
@@ -92,56 +111,87 @@ class _Baseline(nn.Module):
             nn.Linear(_LATENT + _SHELL, 128), nn.SiLU(), nn.Linear(128, 2)
         )
 
-    def forward(
-        self, mesh: Mesh, params: Tensor, time: Tensor, *,
-        previous: dict[str, Tensor] | None = None, dt: Tensor | None = None,
-    ) -> dict[str, Tensor]:
-        """Predict normalized fields at a query time, or advance one AR step.
+    def _points(
+        self, meshes: list[Mesh], nodes: Tensor, condition: Tensor, sizes: list[int],
+    ) -> Tensor:
+        """Run native attention/KNN in independent batch lanes, then unpack in input order.
 
-        AR velocity uses normalized displacement per ms. Supplying the backward
-        difference of the last two predictions keeps the rollout differentiable.
+        PhysicsNeMo's point backbones have no padding mask. Bucket the packed
+        points by count so no artificial point can enter a slice or neighbor set.
         """
-        local, shell = _local_features(mesh)
-        condition = _condition(params, time)
-        if self.name == "geotransolver":
-            # PhysicsNeMo 2.3's time argument is unimplemented. Supply time
-            # alongside the impact parameters in the native global tokenizer.
-            latent = self.net(
-                local[None], geometry=local[None, :, :3],
-                global_embedding=condition[None, None],
-            )[0]
-        else:
-            nodes = torch.cat((local, condition.expand(len(local), -1)), 1)
-            if self.name == "transolver":
-                latent = self.net(fx=nodes[None, :, 3:], embedding=nodes[None, :, :3])[0]
-            elif self.name == "figconvunet":
-                latent = self.net(mesh.coords, nodes)
+        groups = defaultdict(list)
+        for i, count in enumerate(sizes):
+            groups[count].append(i)
+        parts = nodes.split(sizes)
+        results = {}
+        for count, indices in groups.items():
+            uniform = len(groups) == 1
+            points = nodes.view(len(meshes), count, -1) if uniform else torch.stack([parts[i] for i in indices])
+            if self.name == "geotransolver":
+                # PhysicsNeMo 2.3's time argument is unimplemented. Supply time
+                # alongside the impact parameters in the native global tokenizer.
+                global_input = condition if uniform else torch.stack([condition[i] for i in indices])
+                latent = self.net(points, geometry=points[:, :, :3], global_embedding=global_input[:, None])
+            elif self.name == "transolver":
+                latent = self.net(fx=points[:, :, 3:], embedding=points[:, :, :3])
             else:
-                graph, attr = _graph(mesh)
-                if self.autoregressive:
-                    if previous is None or dt is None:
-                        raise ValueError("meshgraphnet_ar requires previous fields and dt")
-                    u = previous["displacement"]
-                    velocity = previous.get("velocity", torch.zeros_like(u))
-                    history = torch.stack((previous["von_mises"], previous["plastic_strain"]), 1)
-                    nodes = torch.cat(
-                        (nodes, u, velocity, _to_nodes(mesh, history), dt.expand(len(u), 1)), 1
-                    )
-                # Keep only step inputs between successive AR calls. Native
-                # processor segments also bound the recomputation peak.
-                if self.autoregressive and self.checkpointing and self.training:
-                    latent = checkpoint(self.net, nodes, attr, graph, use_reentrant=False)
-                else:
-                    latent = self.net(nodes, attr, graph)
+                latent = self.net(torch.stack([meshes[i].coords for i in indices]), points)
+            if uniform:
+                return latent.flatten(0, 1)
+            results.update(zip(indices, latent.unbind(), strict=True))
+        return torch.cat([results[i] for i in range(len(meshes))])
+
+    def forward(
+        self, mesh: Mesh | list[Mesh], params: Tensor, time: Tensor, *,
+        previous: dict[str, Tensor] | list[dict[str, Tensor]] | None = None, dt: Tensor | None = None,
+    ) -> dict[str, Tensor] | list[dict[str, Tensor]]:
+        """Predict fields for one mesh or a packed batch of independent queries."""
+        single = isinstance(mesh, Mesh)
+        if single:
+            mesh, params = [mesh], params[None]
+            if previous is not None:
+                previous = [previous]
+        sizes = [len(m.coords) for m in mesh]
+        offsets = list(accumulate(sizes, initial=0))[:-1]
+        batch = torch.cat([m.shells.new_full((len(m.coords),), i) for i, m in enumerate(mesh)])
+        shells = torch.cat([m.shells + offset for m, offset in zip(mesh, offsets, strict=True)])
+        local, shell = zip(*_per_mesh(mesh, _local_features))
+        nodes = torch.cat(local)
+        condition = _condition(params, time)
+        if self.name != "geotransolver":
+            nodes = torch.cat((nodes, condition[batch]), 1)
+
+        if self.name in {"transolver", "geotransolver", "figconvunet"}:
+            latent = self._points(mesh, nodes, condition, sizes)
+        else:
+            graph, attr = _graph(mesh, offsets, batch)
+            if self.autoregressive:
+                if previous is None or dt is None:
+                    raise ValueError("meshgraphnet_ar requires previous fields and dt")
+                u = torch.cat([s["displacement"] for s in previous])
+                velocity = torch.cat([s["velocity"] if "velocity" in s else torch.zeros_like(s["displacement"])
+                                      for s in previous])
+                history = torch.stack([torch.cat([s[k] for s in previous])
+                                       for k in ("von_mises", "plastic_strain")], 1)
+                node_dt = dt.reshape(-1)[batch, None]
+                nodes = torch.cat((nodes, u, velocity, _to_nodes(shells, len(batch), history), node_dt), 1)
+            if self.autoregressive and self.checkpointing and self.training:
+                latent = checkpoint(self.net, nodes, attr, graph, use_reentrant=False)
+            else:
+                latent = self.net(nodes, attr, graph)
 
         displacement = self.node_head(latent).float()
-        pooled = latent[mesh.shells].mean(1)
-        stress, eps = self.shell_head(torch.cat((pooled, shell), 1)).float().unbind(1)
+        pooled = latent[shells].mean(1)
+        fields = self.shell_head(torch.cat((pooled, torch.cat(shell)), 1)).float()
         if self.autoregressive:
             # Semi-implicit Euler for position, first-order rates for shell fields.
-            displacement = u + dt * (velocity + dt * displacement)
-            stress = previous["von_mises"] + dt * stress
-            eps = previous["plastic_strain"] + dt * eps
-        return {"displacement": displacement, "von_mises": stress, "plastic_strain": eps}
+            displacement = u + node_dt * (velocity + node_dt * displacement)
+            fields = history + node_dt[shells[:, 0]] * fields
+        outputs = [
+            dict(displacement=u_i, von_mises=y_i[:, 0], plastic_strain=y_i[:, 1])
+            for u_i, y_i in zip(displacement.split(sizes), fields.split([len(m.shells) for m in mesh]),
+                                strict=True)
+        ]
+        return outputs[0] if single else outputs
 
 

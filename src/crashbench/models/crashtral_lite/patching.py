@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass, fields
+from itertools import accumulate
 from math import ceil, dist
 
 import torch
@@ -23,6 +24,47 @@ class PatchLayout:
     def to(self, device: torch.device | str) -> "PatchLayout":
         """Move the routing tensors to the requested device."""
         return PatchLayout(*(getattr(self, f.name).to(device) for f in fields(self)))
+
+
+def pack_meshes(meshes: list[Mesh], layouts: list[PatchLayout]) -> tuple[Mesh, PatchLayout]:
+    """Offset the sparse decoder indices, keeping dense attention local to each batch row."""
+    if len(meshes) == 1:
+        return meshes[0], layouts[0]
+    shared = all(m is meshes[0] for m in meshes)
+
+    def offset(arrays: list[Tensor], sizes: list[int], *, padded: bool = False) -> Tensor:
+        if shared:
+            array = arrays[0]
+            starts = torch.arange(len(meshes), device=array.device) * sizes[0]
+            shifted = array + starts.view((-1,) + (1,) * array.ndim)
+            return (torch.where(array < 0, array, shifted) if padded else shifted).flatten(0, 1)
+        starts = accumulate(sizes[:-1], initial=0)
+        return torch.cat([torch.where(a < 0, a, a + start) if padded else a + start
+                          for a, start in zip(arrays, starts, strict=True)])
+
+    nodes = [len(m.coords) for m in meshes]
+    patches = [len(layout.patch_part) for layout in layouts]
+    parts = [len(layout.part_ids) for layout in layouts]
+    mesh = Mesh(torch.cat([m.coords for m in meshes]), offset([m.shells for m in meshes], nodes),
+                torch.cat([m.part_id for m in meshes]), torch.cat([m.thickness for m in meshes]),
+                torch.cat([m.node_part for m in meshes]), torch.cat([m.material_id for m in meshes]),
+                offset([m.pairs for m in meshes], nodes), torch.cat([m.parts for m in meshes]), "batch")
+    if shared:
+        allowed = layouts[0].allowed
+    else:
+        # Give dummy queries a valid diagonal. Real queries cannot see padding.
+        length = max(len(layout.allowed) for layout in layouts)
+        eye = torch.eye(length, dtype=torch.bool, device=mesh.coords.device)
+        allowed = eye.expand(len(meshes), 1, -1, -1).clone()
+        for row, layout in zip(allowed, layouts, strict=True):
+            size = len(layout.allowed)
+            row[0, :size, :size] = layout.allowed
+    layout = PatchLayout(offset([item.element_patch for item in layouts], patches),
+                         offset([item.patch_part for item in layouts], parts),
+                         torch.cat([item.part_ids for item in layouts]),
+                         offset([item.node_patches for item in layouts], patches, padded=True),
+                         allowed)
+    return mesh, layout
 
 
 def _partition(shells, part_ids, patch_size):
