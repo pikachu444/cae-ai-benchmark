@@ -68,6 +68,7 @@ class Run:
 SPLIT_SEED = 20261215
 FIXED_SPLITS = ("ood", "contact_study")
 TWO_JOB_RAM_GB = float(os.environ.get("CRASH_TWO_JOB_RAM_GB", "1.2"))
+SOLO_THREADS = int(os.environ.get("CRASH_SOLO_THREADS", "8"))
 
 
 def assign_splits(rows, seed=SPLIT_SEED, fractions=(0.8, 0.1, 0.1)):
@@ -188,9 +189,12 @@ def launch(run, deck, min_free):
         elif ram <= min_free:
             pause(run, f"{ram:.2f} GiB RAM available, need > {min_free:g} GiB")
         else:
-            print(f"Starting {run.run_id} with 4 threads ({ram:.2f} GiB available)", flush=True)
+            # Single-run mode (low RAM) uses all physical cores; two parallel runs use 4 + 4.
+            threads = SOLO_THREADS if ram < TWO_JOB_RAM_GB else 4
+            print(f"Starting {run.run_id} with {threads} threads ({ram:.2f} GiB available)", flush=True)
             try:
-                timing = pilot.launch(deck)
+                timing = pilot.launch(deck, threads)
+                timing["threads"] = threads
             except (OSError, ValueError) as exc:
                 return {"error": str(exc)}
             if "blocked" not in timing:

@@ -62,9 +62,9 @@ def case(module, corner, *, rerun=False):
     return deck, meta, existing
 
 
-def launch(deck):
+def launch(deck, threads=4):
     args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", str(SIMS / "run_opencourant.ps1"), "-Deck", str(deck), "-Threads", "4", "-Json"]
+            "-File", str(SIMS / "run_opencourant.ps1"), "-Deck", str(deck), "-Threads", str(threads), "-Json"]
     start = time.perf_counter()
     proc = subprocess.run(args, cwd=deck.parent, capture_output=True, text=True, errors="replace")
     if proc.returncode:

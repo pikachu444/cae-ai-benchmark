@@ -33,7 +33,7 @@ class TestBatch(unittest.TestCase):
                 patch.object(batch.pilot, "launch") as launch:
             memory.side_effect = [Mock(available=g * 1024**3) for g in (2, 1, 2, 2)]
             launch.side_effect = [{"blocked": "RAM check blocked launch"}, {"total_s": 10}]
-            self.assertEqual(batch.launch(self.run, Path("unused"), 1), {"total_s": 10})
+            self.assertEqual(batch.launch(self.run, Path("unused"), 1), {"total_s": 10, "threads": 4})
             self.assertEqual(launch.call_count, 2)
             self.assertEqual([c.args for c in sleep.call_args_list], [(60,)] * 3)
             self.assertEqual(len((self.sims / "batch.log").read_text().splitlines()), 3)
