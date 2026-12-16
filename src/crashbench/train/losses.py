@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import torch
-from crashbench.data import Mesh, FIELDS, PARAM_SCALES, FieldStats, Sample
+from crashbench.data import Mesh, PARAM_SCALES, FieldStats, Sample
 
 
 def weighted_mse(prediction: dict, target: dict, weights: dict) -> torch.Tensor:
     """Weight field means independently of mesh size."""
-    return sum(weights[k] * (prediction[k].float() - target[k]).square().mean() for k in FIELDS)
+    return sum(weights[k] * (prediction[k].float() - target[k]).square().mean() for k in target)
 
 
 def initial_state(sample: Sample, stats: FieldStats) -> dict[str, torch.Tensor]:

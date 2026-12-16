@@ -5,6 +5,24 @@ from torch import Tensor
 
 
 METRICS = ("displacement_rmse_mm", "von_mises_rmse_GPa", "plastic_strain_rmse")
+_MICROMETERS = {"m": 1_000_000, "mm": 1000, "um": 1, "µm": 1, "μm": 1}
+
+
+def qoi_scale(displacement_unit: str, qoi_unit: str) -> float:
+    """Convert a displacement component from its stored unit to the reporting unit."""
+    for unit in (displacement_unit, qoi_unit):
+        if unit not in _MICROMETERS:
+            raise ValueError(f"unknown displacement unit {unit!r}, expected m, mm or um")
+    return _MICROMETERS[displacement_unit] / _MICROMETERS[qoi_unit]
+
+
+def static_errors(prediction: Tensor, target: Tensor, qoi: tuple[int, int], scale: float) -> dict:
+    """Compute one physical field norm ratio and one absolute component error."""
+    residual = prediction.double() - target
+    norm = target.double().norm().item()
+    return dict(relative_l2_displacement=residual.norm().item() / norm if norm else None,
+                qoi_node=qoi[0], qoi_component=qoi[1],
+                qoi_absolute_error=abs(residual[qoi].item()) * scale)
 
 
 class Errors:

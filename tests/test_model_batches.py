@@ -1,6 +1,7 @@
 """Check heterogeneous and shared-geometry batches against independent CPU queries."""
 from importlib.util import find_spec
 import unittest
+from unittest.mock import patch
 
 import torch
 
@@ -28,6 +29,31 @@ class ModelBatchTests(unittest.TestCase):
             cls.samples.append(sample)
             cls.states.append(state)
             cls.dt.append(sample.time - seed.time)
+
+    @unittest.skipUnless(find_spec("torch_geometric"), "optional PyG")
+    def test_graph_cache_reuses_geometry_and_disjoint_routing(self):
+        from crashbench.models.baselines import surrogates
+
+        cache = surrogates._GraphCache()
+        first, other = (s.mesh for s in self.samples[:2])
+        sizes = [len(first.coords), len(other.coords)]
+        e, a = surrogates._edges(other)
+        with patch.object(surrogates, "_edges", wraps=surrogates._edges) as build:
+            g, attr, shells = cache.pack([first, other], sizes)
+            repeat = cache.pack([first.to("cpu"), other], sizes)
+            self.assertIs(repeat[0], g)
+            self.assertIs(repeat[1], attr)
+            self.assertIs(repeat[2], shells)
+            self.assertEqual(build.call_count, 2)
+            torch.testing.assert_close(g.edge_index[:, -e.size(1):], e + sizes[0])
+            torch.testing.assert_close(attr[-len(a):], a)
+            src, dst = g.edge_index
+            torch.testing.assert_close(g.batch[src], g.batch[dst])
+            cache.pack([other, first], sizes[::-1])
+            self.assertEqual(build.call_count, 2)
+            with torch.inference_mode():
+                self.assertTrue(cache.pack([first], sizes[:1])[1].is_inference())
+            self.assertFalse(cache.pack([first], sizes[:1])[1].is_inference())
 
     def test_crashtral(self):
         for name in ("crashtral_s", "crashtral_m"):

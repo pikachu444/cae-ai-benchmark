@@ -1,7 +1,7 @@
-"""Step 1 run stores. Mesh lengths are mm, time is ms, stress is GPa.
+"""Shell trajectories (mm, ms, GPa) and single-frame HiDeNN solids.
 
-Samples expose physical targets and fixed-scale global inputs. Only the selected
-training runs contribute to field statistics. Loading a frame never reads history.
+Samples expose physical targets. Shell inputs use fixed scales, while static
+inputs use training statistics. Loading a frame never reads history.
 """
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import hashlib
 import json
 import random
 from collections import OrderedDict
-from .schema import FIELDS, MATERIALS, PARAM_SCALES, Mesh, Sample, Run
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +17,11 @@ import torch
 import zarr
 from torch.utils.data import Dataset
 
+from .schema import FIELDS, MATERIALS, PARAM_SCALES, Mesh, Sample, Run
+from .static import static_mesh, static_runs
+
 zarr.config.set({"async.concurrency": 1, "threading.max_workers": 1})
+
 
 def _params(group, example):
     attrs = dict(group["params"].attrs)
@@ -101,6 +104,25 @@ def _mesh(group, attrs, example):
     return Mesh(xyz, shells, part, thickness, node_part, material, pairs, parts, digest.hexdigest())
 
 
+def _csv_runs(index, root, split, examples, include_contact_study):
+    seen = set()
+    with index.open(encoding="utf-8-sig", newline="") as file:
+        for row in csv.DictReader(file):
+            example, run_id = row["example"], row["run_id"]
+            if examples and example not in examples and example.split("_")[0] not in examples:
+                continue
+            relative = row.get("path") or row.get("zarr_path") or f"{example}/{run_id}.zarr"
+            path = root / relative
+            if path in seen:
+                raise ValueError(f"duplicate run in index: {path}")
+            seen.add(path)
+            assigned = row["split"]
+            if row.get("plan_split") in ("ood", "contact_study"):
+                assigned = row["plan_split"]
+            if assigned == split or (split == "train" and include_contact_study and assigned == "contact_study"):
+                yield Run(example, run_id, path)
+
+
 class CrashDataset(Dataset):
     """Randomly addressable runs, with single-frame and consecutive-window reads."""
 
@@ -112,23 +134,15 @@ class CrashDataset(Dataset):
         self.split = split
         index = Path(index)
         root = Path(data_root) if data_root is not None else index.parent
-        self.runs = []
-        seen = set()
-        with index.open(encoding="utf-8-sig", newline="") as file:
-            for row in csv.DictReader(file):
-                example, run_id = row["example"], row["run_id"]
-                if examples and example not in examples and example.split("_")[0] not in examples:
-                    continue
-                relative = row.get("path") or row.get("zarr_path") or f"{example}/{run_id}.zarr"
-                path = root / relative
-                if path in seen:
-                    raise ValueError(f"duplicate run in index: {path}")
-                seen.add(path)
-                assigned = row["split"]
-                if row.get("plan_split") in ("ood", "contact_study"):
-                    assigned = row["plan_split"]
-                if assigned == split or (split == "train" and include_contact_study and assigned == "contact_study"):
-                    self.runs.append(Run(example, run_id, path))
+        self.static = index.is_dir() or index.suffix == ".json"
+        if self.static:
+            self.runs = static_runs(index, split, examples)
+        elif index.name == "index.csv" and not index.is_file() and (
+                (root / "index.json").is_file() or any(root.glob("*/index.json"))):
+            self.static = True
+            self.runs = static_runs(root, split, examples)
+        else:
+            self.runs = list(_csv_runs(index, root, split, examples, include_contact_study))
         self.runs.sort(key=lambda r: (r.example, r.run_id))
         if run_names is not None:
             # A paired transfer run may have started before new FE runs arrived.
@@ -159,12 +173,18 @@ class CrashDataset(Dataset):
             return self._cache[run]
         from .zarr_io import open_run
         group = open_run(run.path)
-        params, attrs = _params(group, run.example)
-        mesh = _mesh(group, attrs, run.example)
         time = torch.as_tensor(group["time"][:], dtype=torch.float32)
-        if time.ndim != 1 or len(time) < 2 or not time.isfinite().all() or (time.diff() <= 0).any():
-            raise ValueError(f"invalid frame times in {run.path}")
-        fields = {name: group[f"fields/{name}"] for name in FIELDS}
+        if self.static:
+            if time.shape != (1,) or time[0] != 0:
+                raise ValueError(f"expected a single static frame at time zero in {run.path}")
+            mesh, params = static_mesh(group)
+            fields = {"displacement": group["fields/displacement"]}
+        else:
+            if time.ndim != 1 or len(time) < 2 or not time.isfinite().all() or (time.diff() <= 0).any():
+                raise ValueError(f"invalid frame times in {run.path}")
+            params, attrs = _params(group, run.example)
+            mesh = _mesh(group, attrs, run.example)
+            fields = {name: group[f"fields/{name}"] for name in FIELDS}
         for name, array in fields.items():
             dims = mesh.coords.shape if name == "displacement" else mesh.part_id.shape
             if array.shape != (len(time), *dims):

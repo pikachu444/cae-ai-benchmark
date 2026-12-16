@@ -1,3 +1,4 @@
 extends: transfer.yaml
 stop: convergence
+max_hours_by_model: {meshgraphnet_ar: 3, meshgraphnet: 3}
 batch_size: auto

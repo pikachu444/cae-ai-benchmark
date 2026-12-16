@@ -50,4 +50,9 @@ for name, wrapper in {'meshgraphnet': MeshGraphNetBaseline, 'meshgraphnet_ar': M
 
 def build_model(cfg: dict, stats: FieldStats) -> nn.Module:
     """Construct the unadapted architecture, including nonpersistent field scales."""
-    return MODELS[cfg['model']](stats, checkpointing=cfg['checkpointing'], **cfg['model_args'])
+    options = dict(cfg['model_args'])
+    if stats.param_names:
+        if cfg['model'] == 'meshgraphnet_ar':
+            raise ValueError('meshgraphnet_ar requires a time series and cannot train on static data')
+        options['static_param_dim'] = len(stats.param_names)
+    return MODELS[cfg['model']](stats, checkpointing=cfg['checkpointing'], **options)

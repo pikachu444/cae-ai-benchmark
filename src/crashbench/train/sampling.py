@@ -12,7 +12,7 @@ def coarse_frames(frames: int, stride: int) -> list[int]:
 
 
 def sample_count(frames: int, *, ar: bool, k: int | None = 8, stride: int = 4,
-                 rollout_steps: int = 4) -> int:
+                 rollout_steps: int = 2) -> int:
     if ar:
         coarse = len(coarse_frames(frames, stride))
         frames = max(1, coarse - rollout_steps)

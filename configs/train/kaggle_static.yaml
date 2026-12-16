@@ -1,0 +1,12 @@
+extends: kaggle_specialist.yaml
+# Unpadded E8 and E9 are separate from shell impact specialists E08 and E09.
+examples: [E8, E9]
+index: data
+data:
+  static: true
+  displacement_unit: mm
+  qoi_unit: um
+frames_per_run_per_epoch: 1
+models:
+  meshgraphnet:
+    face_diagonals: false

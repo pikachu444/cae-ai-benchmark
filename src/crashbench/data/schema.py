@@ -31,6 +31,15 @@ class Mesh:
     pairs: Tensor
     parts: Tensor
     key: str
+    tets: Tensor | None = None
+    qoi: tuple[int, int] | None = None  # zero-based node row and displacement axis
+    param_names: tuple[str, ...] = ()
+    topology_key: str | None = None
+
+    @property
+    def elements(self) -> Tensor:
+        """Return the active connectivity, including midside nodes for C3D10."""
+        return self.shells if self.tets is None else self.tets
 
     def to(self, device: TorchDevice | str) -> Mesh:
         """Return a copy with tensors on the requested device."""

@@ -31,6 +31,25 @@ class SweepTests(unittest.TestCase):
         with (self.root / "sweep_status.csv").open(encoding="utf-8", newline="") as stream:
             return list(csv.DictReader(stream))
 
+    def test_profile_caps_and_explicit_override(self):
+        args = ["specialist", "--models", "meshgraphnet", "meshgraphnet_ar", "transolver",
+                "--examples", "E01", "--output-dir", str(self.root)]
+        with patch.object(sweep, "train", return_value={"stopped_by": "max_hours", "converged": False}) as train:
+            sweep.main(args)
+            self.assertEqual([call.args[0]["max_hours"] for call in train.call_args_list], [3, 3, 6])
+            self.assertEqual([row["max_hours"] for row in self.status()], ["3", "3", "6"])
+            self.assertTrue(all(row["converged"] == "False" for row in self.status()))
+            sweep.main([*args, "--max-hours", "1.5"])
+            self.assertEqual([row["max_hours"] for row in self.status()], ["1.5"] * 3)
+
+    def test_invalid_profile_cap(self):
+        (self.root / "defaults.yaml").write_text("models: {meshgraphnet: {}}\n", encoding="utf-8")
+        profile = self.root / "specialist.yaml"
+        for invalid in ("{meshgraphnet: 0}", "{meshgraphnet: .nan}", "{typo: 1}", "[3]"):
+            profile.write_text(f"max_hours_by_model: {invalid}\n", encoding="utf-8")
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "max_hours_by_model"):
+                sweep.load_config(profile, model="meshgraphnet")
+
     def test_shared_calibration_cache_and_example_order(self):
         events = []
 
@@ -89,6 +108,7 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(train.call_args.kwargs["vram_target_gb"], 12)
         old, new = self.status()
         self.assertEqual((old["action"], old["stopped_by"], old["best_val_loss"]), ("skipped", "max_hours", "2.5"))
+        self.assertEqual(old["converged"], "False")
         self.assertEqual(new["stopped_by"], "max_steps")
 
     def test_failure_leaves_later_examples_pending(self):

@@ -12,6 +12,10 @@ verified results as Zarr, and trains/compares:
 - **NVIDIA PhysicsNeMo baselines** – MeshGraphNet (time-conditional and autoregressive rollout),
   Transolver, GeoTransolver and FIGConvUNet, wrapped to the same input/output contract.
 
+The [static solid profile](docs/kaggle.md#static-solids-on-hidenn-e8-and-e9) also trains
+displacement specialists on imported CalculiX C3D10 data for chip-package warpage (E8)
+and housing pressure (E9).
+
 Training regimes: specialist (one model per example), generalist (all examples) and transfer
 (pretrain → fine-tune on 5/10/20/40/all runs, full vs LoRA, vs. training from scratch).
 
@@ -45,7 +49,7 @@ The optional `.[physicsnemo]` extra adds four baseline families. The graph model
 
 ## Native runs
 
-**Solver policy.** OpenCourant is the default and the only solver used to produce ground-truth data (`crashbench sim run` defaults to `--solver opencourant`). LS-DYNA and Abaqus adapters exist only for small solver cross-checks; self-built OpenRadioss binaries are not used.
+**Solver policy.** OpenCourant is the default and the only solver used to produce shell impact ground-truth data (`crashbench sim run` defaults to `--solver opencourant`). LS-DYNA and Abaqus adapters exist only for small solver cross-checks; self-built OpenRadioss binaries are not used.
 
 Copy `configs/paths.example.yaml` to ignored `configs/paths.yaml`. Set `opencourant_root` to the directory containing `exec`, `extlib` and `hm_cfg_files`, and set the actual `opencourant_version`. `CRASHBENCH_OPENCOURANT_ROOT` and `CRASHBENCH_OPENCOURANT_VERSION` take precedence. No solver is bundled. Use a clean directory per job.
 

@@ -1,5 +1,9 @@
 # Run stores
 
+The [HiDeNN static solid schema](kaggle.md#expected-static-schema) uses one
+`index.json` per example and displacement-only C3D10 stores. The following CSV
+layout describes the shell impact dataset.
+
 Keep `data/index.csv` beside the example directories. A batch store is `data/<example>/<run_id>.zarr/`. `open_run` opens read-only; `CrashDataset` exposes `Run`, `Mesh` and `Sample` views. The writer emits Zarr format 2 with Blosc/Zstd. The reader also accepts compatible format 3 stores.
 
 The CSV's `plan_split` preserves the store's original label. Training reads `split`, including on

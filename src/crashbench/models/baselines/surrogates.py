@@ -1,19 +1,18 @@
-"""Adapt the PhysicsNeMo crash recipe to nodal and shell-centred supervision.
+"""Adapt the PhysicsNeMo crash recipe to shell trajectories and static C3D10 fields.
 
-All four networks encode nodes. The shared element head reads incident node
+All four networks encode nodes. For shells, the element head reads incident node
 latents and the *original* shell data, so a discontinuity across a part or
 material boundary need not be averaged away in the targets.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from itertools import accumulate
 import math
 
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
-from torch.utils.checkpoint import checkpoint
 
 from crashbench.data import PARAM_DIM, Mesh
 
@@ -21,6 +20,7 @@ from crashbench.data import PARAM_DIM, Mesh
 _LATENT = 64
 _SHELL = 6  # oriented unit normal, gauge, material, part
 _LOCAL = 3 + _SHELL + 1 + 5  # xyz, incident shells, node part, weld features
+_TET_LOCAL = 6  # xyz, two incident-part channels and a midside indicator
 _GLOBAL = PARAM_DIM + 5  # impact parameters, time ramp and two Fourier pairs
 _STATE = 9  # displacement, velocity, two shell fields, step duration
 
@@ -56,19 +56,52 @@ def _local_features(mesh: Mesh) -> tuple[Tensor, Tensor]:
     return local, shell
 
 
-def _edges(mesh: Mesh) -> tuple[Tensor, Tensor]:
-    """Unique bidirectional perimeter edges and explicit, flagged weld edges."""
+def _tet_features(mesh: Mesh) -> Tensor:
+    # Average incident part codes at material interfaces. A boundary node
+    # need not have one unique part, unlike the disconnected shell sheets.
+    tets = mesh.tets
+    parts = mesh.part_id.float()
+    codes = torch.stack((parts.sin(), parts.cos()), 1)
+    index = tets.reshape(-1, 1).expand(-1, 2)
+    incident = codes.new_zeros((len(mesh.coords), 2))
+    incident.scatter_reduce_(0, index, codes.repeat_interleave(10, 0), "mean", include_self=False)
+    mid = codes.new_zeros((len(mesh.coords), 1))
+    mid.index_fill_(0, tets[:, 4:].flatten(), 1)
+    return torch.cat((mesh.coords / 100, incident, mid), 1)
+
+
+# CalculiX C3D10, CCX 2.23 manual §6.2.7, Fig. 63. Columns 4..9
+# correspond to corner pairs 01, 12, 20, 03, 13, 23 in that order.
+_TET_EDGES = ((0, 4), (4, 1), (1, 5), (5, 2), (2, 6), (6, 0),
+              (0, 7), (7, 3), (1, 8), (8, 3), (2, 9), (9, 3))
+_FACE_LINKS = ((4, 5), (5, 6), (6, 4), (4, 7), (7, 8), (8, 4),
+               (5, 8), (8, 9), (9, 5), (6, 7), (7, 9), (9, 6))
+
+
+def _edges(mesh: Mesh, *, face_diagonals: bool = False) -> tuple[Tensor, Tensor]:
+    """Unique bidirectional element edges plus any explicit, flagged welds."""
     n = len(mesh.coords)
-    i, j = mesh.shells.flatten(), mesh.shells.roll(-1, dims=1).flatten()
+    if mesh.tets is None:
+        i, j = mesh.shells.flatten(), mesh.shells.roll(-1, dims=1).flatten()
+    else:
+        links = _TET_EDGES + _FACE_LINKS if face_diagonals else _TET_EDGES
+        columns = mesh.tets.new_tensor(links)
+        i, j = mesh.tets[:, columns].reshape(-1, 2).T
     ids = torch.unique(torch.minimum(i, j) * n + torch.maximum(i, j))
     sides = torch.stack((ids // n, ids % n), dim=1)
-    edges = torch.cat((sides, mesh.pairs))
+    edges = torch.cat((sides, mesh.pairs)) if len(mesh.pairs) else sides
     edge_index = torch.cat((edges, edges.flip(1))).T.contiguous()
-    src, dst = edge_index
+    src, dst = edges.T
     delta = (mesh.coords[dst] - mesh.coords[src]) / 4
-    is_weld = delta.new_zeros((len(edges), 1))
-    is_weld[len(sides):] = 1
-    attr = torch.cat((delta, delta.norm(dim=1, keepdim=True), is_weld.repeat(2, 1)), 1)
+    # Only the direction changes on a reverse edge.
+    attr = delta.new_empty((2 * len(edges), 5))
+    forward, reverse = attr.chunk(2)
+    forward[:, :3] = delta
+    forward[:, 3] = delta.norm(dim=1)
+    forward[:, 4] = 0
+    forward[len(sides):, 4] = 1
+    reverse[:, :3] = -delta
+    reverse[:, 3:] = forward[:, 3:]
     return edge_index, attr
 
 
@@ -82,13 +115,64 @@ def _per_mesh(meshes: list[Mesh], extract):
         yield cache[key]
 
 
-def _graph(meshes: list[Mesh], offsets: list[int], batch: Tensor):
-    """Build a disjoint PyG graph, computing shared frames' topology just once."""
-    from torch_geometric.data import Data
+def _routing(meshes: list[Mesh], sizes: list[int]):
+    if len(meshes) == 1:
+        return [0], meshes[0].shells.new_zeros(sizes[0]), meshes[0].shells
+    offsets = list(accumulate(sizes, initial=0))[:-1]
+    batch = torch.cat([m.shells.new_full((n,), i) for i, (m, n) in enumerate(zip(meshes, sizes))])
+    shells = torch.cat([m.shells + offset for m, offset in zip(meshes, offsets, strict=True)])
+    return offsets, batch, shells
 
-    edges, attributes = zip(*_per_mesh(meshes, _edges))
-    edge_index = torch.cat([edge + offset for edge, offset in zip(edges, offsets, strict=True)], 1)
-    return Data(edge_index=edge_index, num_nodes=len(batch), batch=batch), torch.cat(attributes)
+
+class _GraphCache:
+    """Bound geometry storage independently of dataset size and batch probing."""
+
+    _LIMIT = 32 * 2**20  # bytes each for individual geometries and the last packed batch
+
+    def __init__(self, face_diagonals=False):
+        self.face_diagonals = face_diagonals
+        self.edges = OrderedDict()
+        self.nbytes = 0
+        self.last = None
+
+    def _get(self, mesh, key):
+        if key in self.edges:
+            self.edges.move_to_end(key)
+            return self.edges[key]
+        pair = _edges(mesh, face_diagonals=self.face_diagonals)
+        self.edges[key] = pair
+        self.nbytes += sum(t.nbytes for t in pair)
+        while self.nbytes > self._LIMIT:
+            _, old = self.edges.popitem(last=False)
+            self.nbytes -= sum(t.nbytes for t in old)
+        return pair
+
+    def pack(self, meshes, sizes):
+        from torch_geometric.data import Data
+
+        # Mesh keys hash coordinates, connectivity and connectors on the host.
+        # Device copies of the same run can use the same immutable tensors.
+        # Inference tensors cannot subsequently be saved for backward.
+        inference = torch.is_inference_mode_enabled()
+        keys = tuple((m.key, m.coords.device, m.coords.dtype, inference) for m in meshes)
+        if self.last is not None and self.last[0] == keys:
+            return self.last[1]
+        self.last = None
+        offsets, batch, shells = _routing(meshes, sizes)
+        pieces = [self._get(m, k) for m, k in zip(meshes, keys, strict=True)]
+        if len(pieces) == 1:
+            edge_index, attr = pieces[0]
+        else:
+            edges, attrs = zip(*pieces)
+            edge_index = torch.cat([e + off if off else e for e, off in zip(edges, offsets, strict=True)], 1)
+            attr = torch.cat(attrs)
+        graph = Data(edge_index=edge_index, num_nodes=len(batch), batch=batch)
+        packed = graph, attr, shells
+        # Reuse offsets and attributes over all steps of a rollout. Never retain
+        # an arbitrarily large probe batch alongside the following batch.
+        if sum(t.nbytes for t in (edge_index, attr, batch, shells)) <= self._LIMIT:
+            self.last = keys, packed
+        return packed
 
 
 def _condition(params: Tensor, time: Tensor) -> Tensor:
@@ -98,16 +182,21 @@ def _condition(params: Tensor, time: Tensor) -> Tensor:
 
 
 class _Baseline(nn.Module):
-    def __init__(self, name: str, checkpointing: bool) -> None:
+    def __init__(self, name: str, checkpointing: bool, *, static_param_dim: int | None = None,
+                 face_diagonals: bool = False) -> None:
         super().__init__()
         self.name = name
         self.checkpointing = checkpointing
         self.autoregressive = name == "meshgraphnet_ar"
-        features = _LOCAL + _GLOBAL
+        self.static = static_param_dim is not None
+        self.local_dim = _TET_LOCAL if self.static else _LOCAL
+        self.global_dim = static_param_dim if self.static else _GLOBAL
+        features = self.local_dim + self.global_dim
         self.net = self._backbone(features, checkpointing)
+        self._graphs = _GraphCache(face_diagonals) if name.startswith("meshgraphnet") else None
 
         self.node_head = nn.Linear(_LATENT, 3)
-        self.shell_head = nn.Sequential(
+        self.shell_head = None if self.static else nn.Sequential(
             nn.Linear(_LATENT + _SHELL, 128), nn.SiLU(), nn.Linear(128, 2)
         )
 
@@ -151,20 +240,27 @@ class _Baseline(nn.Module):
             mesh, params = [mesh], params[None]
             if previous is not None:
                 previous = [previous]
+        if any((m.tets is not None) != self.static for m in mesh):
+            raise ValueError("mesh type does not match the model's static configuration")
         sizes = [len(m.coords) for m in mesh]
-        offsets = list(accumulate(sizes, initial=0))[:-1]
-        batch = torch.cat([m.shells.new_full((len(m.coords),), i) for i, m in enumerate(mesh)])
-        shells = torch.cat([m.shells + offset for m, offset in zip(mesh, offsets, strict=True)])
-        local, shell = zip(*_per_mesh(mesh, _local_features))
-        nodes = torch.cat(local)
-        condition = _condition(params, time)
+        if self._graphs is None:
+            _, batch, shells = _routing(mesh, sizes)
+        else:
+            graph, attr, shells = self._graphs.pack(mesh, sizes)
+            batch = graph.batch
+        if self.static:
+            local = tuple(_per_mesh(mesh, _tet_features))
+            condition = params
+        else:
+            local, shell = zip(*_per_mesh(mesh, _local_features))
+            condition = _condition(params, time)
+        nodes = local[0] if single else torch.cat(local)
         if self.name != "geotransolver":
             nodes = torch.cat((nodes, condition[batch]), 1)
 
         if self.name in {"transolver", "geotransolver", "figconvunet"}:
             latent = self._points(mesh, nodes, condition, sizes)
         else:
-            graph, attr = _graph(mesh, offsets, batch)
             if self.autoregressive:
                 if previous is None or dt is None:
                     raise ValueError("meshgraphnet_ar requires previous fields and dt")
@@ -175,14 +271,17 @@ class _Baseline(nn.Module):
                                        for k in ("von_mises", "plastic_strain")], 1)
                 node_dt = dt.reshape(-1)[batch, None]
                 nodes = torch.cat((nodes, u, velocity, _to_nodes(shells, len(batch), history), node_dt), 1)
-            if self.autoregressive and self.checkpointing and self.training:
-                latent = checkpoint(self.net, nodes, attr, graph, use_reentrant=False)
-            else:
-                latent = self.net(nodes, attr, graph)
+            # Both variants checkpoint processor segments in the native backbone.
+            latent = self.net(nodes, attr, graph)
 
-        displacement = self.node_head(latent).float()
+        displacement = self.node_head(latent)
+        if self.static:
+            if single:
+                return {"displacement": displacement}
+            return [{"displacement": u} for u in displacement.split(sizes)]
         pooled = latent[shells].mean(1)
-        fields = self.shell_head(torch.cat((pooled, torch.cat(shell)), 1)).float()
+        shell = shell[0] if single else torch.cat(shell)
+        fields = self.shell_head(torch.cat((pooled, shell.to(pooled.dtype)), 1))
         if self.autoregressive:
             # Semi-implicit Euler for position, first-order rates for shell fields.
             displacement = u + node_dt * (velocity + node_dt * displacement)

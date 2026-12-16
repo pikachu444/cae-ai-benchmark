@@ -13,11 +13,15 @@ import sys
 from .sampling import sample_count
 
 
-# Kaggle T4, E01, batch size one. Replace with measured samples/s for larger batches.
-T4_RATES = {
-    "crashtral_s": 10.4, "crashtral_m": 6.8, "meshgraphnet": 6.8, "meshgraphnet_ar": 1.6,
-    "transolver": 8.6, "geotransolver": 6.2, "figconvunet": 5.8,
+# E01 on an RTX 3060 laptop, auto batch with a 4.5 GiB target.
+# Keep the batch-one T4 measurements for models without an auto-batch measurement.
+E01_RATES = {
+    "crashtral_s": 235, "crashtral_m": 6.8, "meshgraphnet": 10.6, "meshgraphnet_ar": 2.3,
+    "transolver": 31, "geotransolver": 6.2, "figconvunet": 5.8,
 }
+# meshgraphnet_ar was timed with 4-step training windows. A window's cost grows
+# about linearly with its steps, so default rates are rescaled to --rollout-steps.
+AR_RATE_ROLLOUT_STEPS = 4
 TYPICAL_FRAMES = {
     "E01": 35, "E02": 132, "E03": 22, "E04": 13, "E05": 42,
     "E06": 34, "E07": 30, "E08": 17, "E09": 13, "E10": 74,
@@ -97,14 +101,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--index", type=Path)
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--examples", nargs="+", default=[], help="e.g. E01 E05 or E01..E10")
-    parser.add_argument("--models", nargs="+", choices=T4_RATES, default=list(T4_RATES))
+    parser.add_argument("--models", nargs="+", choices=E01_RATES, default=list(E01_RATES))
     parser.add_argument("--max-epochs", type=_positive, default=300)
     parser.add_argument("--frames-per-run-per-epoch", type=lambda v: None if v == "all" else _positive(v),
                         default=8, metavar="K|all")
     parser.add_argument("--ar-frame-stride", type=_positive, default=4)
-    parser.add_argument("--rollout-steps", type=_positive, default=4)
+    parser.add_argument("--rollout-steps", type=_positive, default=2)
     parser.add_argument("--samples-per-second", nargs="+", action="extend", default=[], metavar="MODEL=RATE",
-                        help="override E01 samples/s (defaults from a T4 at batch size 1)")
+                        help="override E01 samples/s (default RTX 3060 auto batch, T4 batch-one fallback)")
     parser.add_argument("--gpu-factor", type=float, default=1.0, help="multiplier for all E01 rates")
     parser.add_argument("--overhead-min", type=float, default=1.0, help="fixed minutes per job")
     args = parser.parse_args(argv)
@@ -112,7 +116,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--gpu-factor must be positive")
     if not math.isfinite(args.overhead_min) or args.overhead_min < 0:
         parser.error("--overhead-min must be nonnegative")
-    rates = T4_RATES.copy()
+    rates = E01_RATES.copy()
+    rates["meshgraphnet_ar"] *= AR_RATE_ROLLOUT_STEPS / args.rollout_steps
     for item in args.samples_per_second:
         model, _, value = item.partition("=")
         try:

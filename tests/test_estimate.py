@@ -34,13 +34,18 @@ class EstimateTests(unittest.TestCase):
         rows = self.estimate("--examples", "E01", "--max-epochs", "3")
         self.assertEqual(len(rows), 7)
         by_model = {row["model"]: row for row in rows}
-        self.assertEqual(by_model["meshgraphnet_ar"]["samples_per_epoch"], "6")
-        self.assertEqual(by_model["meshgraphnet_ar"]["samples_per_second"], "1.6")
+        self.assertEqual(by_model["meshgraphnet_ar"]["samples_per_epoch"], "8")
+        for model, rate in {"meshgraphnet_ar": "4.6", "meshgraphnet": "10.6",
+                            "transolver": "31", "crashtral_s": "235"}.items():
+            self.assertEqual(by_model[model]["samples_per_second"], rate)
         row = by_model["crashtral_s"]
         self.assertEqual(row["train_runs"], "1")
         self.assertEqual(row["assumed_frame_counts"], "1")
         self.assertEqual(row["samples_per_epoch"], "8")
-        self.assertAlmostEqual(float(row["gpu_hours"]), (3 * 8 / 10.4 + 60) / 3600)
+        self.assertAlmostEqual(float(row["gpu_hours"]), (3 * 8 / 235 + 60) / 3600)
+        longer, = self.estimate("--examples", "E01", "--models", "meshgraphnet_ar", "--rollout-steps", "4")
+        self.assertEqual(longer["samples_per_epoch"], "6")
+        self.assertEqual(longer["samples_per_second"], "2.3")
 
     def test_weight_cost_by_actual_sample_count_and_nodes(self):
         row, = self.estimate("--examples", "E02", "--models", "meshgraphnet", "--max-epochs", "2",

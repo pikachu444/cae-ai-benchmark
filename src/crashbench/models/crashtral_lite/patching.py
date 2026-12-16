@@ -1,4 +1,4 @@
-"""One-time, CPU-side graph partitioning and attention routing for a shell mesh."""
+"""CPU-side graph partitioning and attention routing for shells and quadratic tets."""
 from __future__ import annotations
 
 from collections import defaultdict, deque
@@ -14,7 +14,7 @@ from crashbench.data import Mesh
 
 @dataclass(frozen=True)
 class PatchLayout:
-    """Shell assignments, sparse node neighbors and token visibility."""
+    """Element assignments, sparse node neighbors and token visibility."""
     element_patch: Tensor  # [E] contiguous patch indices
     patch_part: Tensor     # [P] indices into part_ids
     part_ids: Tensor       # [B] raw part IDs
@@ -48,7 +48,8 @@ def pack_meshes(meshes: list[Mesh], layouts: list[PatchLayout]) -> tuple[Mesh, P
     mesh = Mesh(torch.cat([m.coords for m in meshes]), offset([m.shells for m in meshes], nodes),
                 torch.cat([m.part_id for m in meshes]), torch.cat([m.thickness for m in meshes]),
                 torch.cat([m.node_part for m in meshes]), torch.cat([m.material_id for m in meshes]),
-                offset([m.pairs for m in meshes], nodes), torch.cat([m.parts for m in meshes]), "batch")
+                offset([m.pairs for m in meshes], nodes), torch.cat([m.parts for m in meshes]), "batch",
+                tets=offset([m.tets for m in meshes], nodes) if meshes[0].tets is not None else None)
     if shared:
         allowed = layouts[0].allowed
     else:
@@ -67,27 +68,41 @@ def pack_meshes(meshes: list[Mesh], layouts: list[PatchLayout]) -> tuple[Mesh, P
     return mesh, layout
 
 
-def _partition(shells, part_ids, patch_size):
+# CalculiX C3D10, local numbering in section 6.2.7 of the 2.23 manual.
+# Match all six node IDs, independent of the winding of the two faces.
+_TET_FACES = ((0, 1, 2, 4, 5, 6), (0, 1, 3, 4, 7, 8),
+              (1, 2, 3, 5, 8, 9), (0, 2, 3, 6, 7, 9))
+
+
+def _interfaces(element):
+    if len(element) == 10:
+        for face in _TET_FACES:
+            yield tuple(sorted(element[i] for i in face))
+    else:
+        for i, a in enumerate(element):
+            b = element[i - 1]
+            if a != b:
+                yield min(a, b), max(a, b)
+
+
+def _partition(elements, part_ids, patch_size):
     """Incremental multi-source BFS, with one initial seed per component.
 
-    Each shell edge costs one hop. A new seed's wavefront stops where an
+    Each shared shell edge or tet face costs one hop. A seed's wavefront stops where an
     existing seed is already as close. Retaining ties keeps cells connected.
     """
     owners = defaultdict(list)
-    graph = [[] for _ in shells]
-    for e, (corners, pid) in enumerate(zip(shells, part_ids)):
-        for i, a in enumerate(corners):
-            b = corners[i - 1]
-            if a == b:
-                continue
-            edge = (pid, min(a, b), max(a, b))
-            for other in owners[edge]:
+    graph = [[] for _ in elements]
+    for e, (nodes, pid) in enumerate(zip(elements, part_ids, strict=True)):
+        for boundary in _interfaces(nodes):
+            neighbors = owners[pid, boundary]
+            for other in neighbors:
                 graph[e].append(other)
                 graph[other].append(e)
-            owners[edge].append(e)
+            neighbors.append(e)
 
-    distances = [len(shells)] * len(shells)
-    labels = [-1] * len(shells)
+    distances = [len(elements)] * len(elements)
+    labels = [-1] * len(elements)
     patch_parts = []
     for first, pid in enumerate(part_ids):
         if labels[first] != -1:
@@ -119,22 +134,46 @@ def _partition(shells, part_ids, patch_size):
     return labels, patch_parts
 
 
+def _tet_neighbors(n, elements, labels, patch_parts):
+    """Prefer the largest incident support, reserving slots for both sides of interfaces."""
+    incidence = [defaultdict(int) for _ in range(n)]
+    for label, tet in zip(labels, elements, strict=True):
+        for node in tet:
+            incidence[node][label] += 1
+    local = []
+    for node, counts in enumerate(incidence):
+        if not counts:
+            raise ValueError(f"Node {node} has no incident tetrahedron")
+        ranked = sorted(counts, key=lambda p: (-counts[p], p))
+        primary = {}
+        for patch in ranked:
+            primary.setdefault(patch_parts[patch], patch)
+        nearby = list(dict.fromkeys([*primary.values(), *ranked]))[:4]
+        local.append(nearby + [-1] * (4 - len(nearby)))
+    return torch.tensor(local)
+
+
 def build_patches(mesh: Mesh, patch_size: int = 48) -> PatchLayout:
     """Target a mean patch size per connected component, never crossing a part."""
     if patch_size < 1:
         raise ValueError("patch_size must be positive")
-    shells = mesh.shells.tolist()
-    labels, patch_parts = _partition(shells, mesh.part_id.tolist(), patch_size)
+    elements = mesh.elements.tolist()
+    labels, patch_parts = _partition(elements, mesh.part_id.tolist(), patch_size)
     element_patch = torch.tensor(labels, dtype=torch.long)
     ids, patch_part = torch.unique(torch.tensor(patch_parts), return_inverse=True)
     p = len(patch_parts)
+    if mesh.tets is not None:
+        local = _tet_neighbors(len(mesh.coords), elements, labels, patch_parts)
+        trunk = p + len(ids) + 1
+        return PatchLayout(element_patch, patch_part, ids, local, torch.ones((trunk, trunk), dtype=torch.bool))
+
     coords = mesh.coords.detach().cpu()
     centers = coords.new_zeros((p, 3))
     centers.index_add_(0, element_patch, coords[mesh.shells.cpu()].mean(1))
     centers = (centers / torch.bincount(element_patch)[:, None]).tolist()
 
     incident = [set() for _ in range(len(coords))]
-    for label, corners in zip(labels, shells):
+    for label, corners in zip(labels, elements):
         for n in corners:
             incident[n].add(label)
     adjacent = [set() for _ in range(p)]

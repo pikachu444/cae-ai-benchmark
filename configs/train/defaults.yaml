@@ -22,7 +22,9 @@ amp: true
 checkpointing: true
 lr: 0.0002
 weight_decay: 0.01
-rollout_steps: 4
+rollout_steps: 2
+ar_pushforward: false
+ar_noise_std: 0.0
 log_every: 20
 weights: {displacement: 1.0, von_mises: 1.0, plastic_strain: 1.0}
 model: crashtral_s

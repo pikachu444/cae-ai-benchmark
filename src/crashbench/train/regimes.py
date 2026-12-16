@@ -55,7 +55,11 @@ def resolve(cfg: dict, model: str | None, example: str | None, pair: str | None,
     if (cfg.get("max_steps") is None and cfg.get("stop", "time_budget") == "time_budget"
             and cfg["minutes"] <= 0) or cfg["rollout_steps"] < 1:
         raise ValueError("budget and rollout length must be positive")
-    if set(cfg["weights"]) != set(FIELDS) or min(cfg["weights"].values()) < 0 or not sum(cfg["weights"].values()):
+    if cfg.get("data", {}).get("static"):
+        if cfg["weights"].get("displacement", 0) <= 0:
+            raise ValueError("static training requires a positive displacement weight")
+        cfg["weights"] = {"displacement": cfg["weights"]["displacement"]}
+    elif set(cfg["weights"]) != set(FIELDS) or min(cfg["weights"].values()) < 0 or not sum(cfg["weights"].values()):
         raise ValueError("supply nonnegative field weights with at least one positive value")
     if cfg.get("stop") == "convergence":
         # Legacy Python clients select time mode by overriding the resolved minutes.

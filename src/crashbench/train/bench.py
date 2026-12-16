@@ -12,15 +12,17 @@ import torch
 
 from crashbench.data import CrashDataset, FieldStats
 from .batching import Queries, loader, training_loss
-from .common import build_model, configure_data, load_config
+from .common import build_model, configure_data, load_config, skip_reason
 from .engine import batch_size, initialize, settings, update
 from .sampling import EpochSampler
 
 
 def benchmark(cfg: dict, device: str, steps: int = 50, *, vram_target_gb: float | None = None) -> dict:
+    if reason := skip_reason(cfg):
+        return dict(model=cfg["model"], status="skipped", reason=reason)
     if steps < 1:
         raise ValueError("steps must be positive")
-    cfg = settings(cfg)
+    cfg = settings(configure_data(cfg, None, None))
     target = vram_target_gb or cfg["vram_target_gb"]
     device = initialize(cfg, device, target)
     cuda = device.type == "cuda"
@@ -69,7 +71,7 @@ def benchmark(cfg: dict, device: str, steps: int = 50, *, vram_target_gb: float 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="crashbench bench", description=__doc__)
     parser.add_argument("--models", nargs="+", required=True)
-    parser.add_argument("--example", default="E01")
+    parser.add_argument("--example")
     parser.add_argument("--config", type=Path, default=Path("configs/train/kaggle_specialist.yaml"))
     parser.add_argument("--steps", type=int, default=200)
     parser.add_argument("--device", default="cpu")

@@ -57,9 +57,44 @@ frames or valid rollout windows divided by the E01 throughput, scaled by the rat
 run nodes to mean E01 nodes (3,289 if E01 is absent). It multiplies by the epoch
 count and adds `--overhead-min 1` per job. Frame counts come from the CSV or Zarr
 time metadata. With just the index, `assumed_frame_counts` flags use of typical counts.
-Measured batch-one T4 rates in samples/s are 10.4 for Crashtral S, 6.8 for M,
-6.8 for MeshGraphNet, 1.6 for its AR variant, 8.6 for Transolver, 6.2 for
-GeoTransolver and 5.8 for FIGConvUNet. Override E01 rates with
+
+The default rates use E01 (3,289 nodes) on a 6 GB laptop RTX 3060 with auto
+batching and a 4.5 GiB target. Expect roughly similar throughput on a T4,
+but measure it on the target device. Three models still use older T4 measurements
+at batch size one. The last column shows training time for one million E01-sized
+samples at the listed rate, excluding overhead. An AR sample is a rollout window.
+
+| Model | Device | Batch | Samples/s | GPU-hours per million samples |
+| --- | --- | ---: | ---: | ---: |
+| Crashtral S | 3060 | 140 | 235 | 1.18 |
+| Crashtral M | T4 | 1 | 6.8 | 40.85 |
+| MeshGraphNet | 3060 | 12 | 10.6 | 26.21 |
+| MeshGraphNet AR | 3060 | 9 | 2.3 | 120.77 |
+| Transolver | 3060 | 40 | 31 | 8.96 |
+| GeoTransolver | T4 | 1 | 6.2 | 44.80 |
+| FIGConvUNet | T4 | 1 | 5.8 | 47.89 |
+
+The original specialist round was projected to take about **225 GPU-hours**
+to convergence, including **33** for MeshGraphNet and **150** for MeshGraphNet AR.
+These projections predate the shorter training rollout and per-run caps. Changing
+the rollout length changes the number of valid windows and the cost of each window.
+The estimator adjusts the count automatically. The MeshGraphNet AR rate above was
+timed with 4-step windows; the default rate is rescaled by `4 / --rollout-steps`
+(4.6 windows/s at the default of 2), a linear approximation to remeasure.
+
+With these defaults, 300 epochs and the planned training split sizes, the uncapped
+specialist estimate is:
+
+| Examples | Crashtral S | Crashtral M | MGN | MGN AR | Transolver | GeoTransolver | FIGConvUNet | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| E01, E02, E05, E06, E07 | 1.5 | 47.8 | 30.7 | 68.3 | 10.5 | 52.4 | 56.0 | 267 |
+| E01–E10 | 4.6 | 152.1 | 97.6 | 150.0 | 33.5 | 166.8 | 178.2 | 783 |
+
+Crashtral M, GeoTransolver and FIGConvUNet still use batch-one T4 rates and are
+likely overestimated. With the Kaggle caps (3 h per MeshGraphNet job, 6 h otherwise)
+the E01–E10 round is bounded by about 278 GPU-hours; capped runs report
+`converged=false`. Remeasure throughput with the
+desired configuration and override E01 rates with
 `--samples-per-second crashtral_s=RATE meshgraphnet_ar=RATE` or scale all
 rates with `--gpu-factor`. Use the benchmark's measured values after one untimed
 warmup step. The estimate excludes repeated validation, early stopping and safety caps.
@@ -119,12 +154,22 @@ so a larger mesh does not receive more weight.
 
 For `meshgraphnet_ar`, take frame zero, every fourth stored frame
 (`ar_frame_stride: 4`) and the final frame once. A sample is a window forecasting
-`rollout_steps: 4` successive states, shortened only if the whole trajectory is
+`rollout_steps: 2` successive states, shortened only if the whole trajectory is
 shorter. Draw up to the same K distinct valid starts per run. With F coarse frames
 there are `max(1, F - rollout_steps)` starts. A noninitial seed uses the preceding
 observed displacement to initialize velocity. Average loss over forecasts within
 each window, then over windows. Pass the same K, stride and rollout length to
 `estimate` with `--frames-per-run-per-epoch`, `--ar-frame-stride` and `--rollout-steps`.
+
+Two optional training settings change how the model learns from a window.
+With `ar_pushforward: true`, earlier predictions advance the state without
+propagating gradients. Only the final forecast of each window contributes to
+loss, even when a short run ends after one step. The default is `false`.
+Set `ar_noise_std` to a positive value such as `0.01` to add independent Gaussian
+noise once to the normalized seed displacement, stress and plastic strain.
+The seed velocity and targets stay unchanged. The default is `0.0`.
+Evaluation always rolls out to the last frame with a clean initial state,
+independent of the training window length and these options.
 
 All seven models use a base LR times √B, with B the chosen batch size. Convergence
 runs warm up linearly for `warmup_epochs: 5` (at most half the scheduled steps),
@@ -136,8 +181,20 @@ including a smaller drop, updates `best.pt`. A limit of `max_hours: 6` counts
 cumulative training time including data loading across sessions. Setup, validation
 and checkpoint I/O are outside this budget. Without validation data only caps apply.
 
+Kaggle profiles set `max_hours_by_model: {meshgraphnet_ar: 3, meshgraphnet: 3}`.
+Each MeshGraphNet job has a three-hour training limit. Unlisted models inherit
+`max_hours`. Use `--max-hours` on `train` or `sweep specialist` to override the
+profile for all selected jobs. A run hitting the limit reports
+`stopped_by=max_hours` and `converged=false` in `run.json`. The sweep CSV records
+the effective limit and convergence flag, including for completed runs on restart.
+
 ### Batching and memory
 
+- `checkpointing: true` trades extra computation in backward for lower activation
+  memory. Both MeshGraphNet variants checkpoint the same 16 processor blocks in
+  eight segments. The same flag controls Crashtral blocks, Transolver and
+  GeoTransolver activation checkpointing, and the FIGConvUNet backbone.
+  Set it to `false` to compare throughput at a fixed batch size.
 - `batch_size: auto` probes forward/backward memory on CUDA, up to an epoch,
   reserving AdamW workspace within `vram_target_gb: 12` GiB. Shared workers split
   this allowance. CPU auto uses one sample. Choose an integer for fixed batches.
@@ -152,6 +209,16 @@ and checkpoint I/O are outside this budget. Without validation data only caps ap
   the dataset or simultaneous jobs would exceed host RAM. T4 AMP uses fp16.
   `compile: false` is the default. Test `--compile` with `bench` before enabling it.
 
+MeshGraphNet caches edge indices and attributes by geometry and device (up
+to 32 MiB), plus the most recent packed graph and its offsets (up to 32 MiB).
+On the two-thread synthetic CPU fixture with 286 nodes and 1,052 directed
+edges, matrix multiplications accounted for about 49% of self CPU time in
+a checkpointed forward/backward pass. PyG scatter-add accounted for about
+3%. For two frames of one mesh, median graph packing took 0.70 ms cold and
+0.005 ms cached over 50 calls. A two-step AR forward/backward pass took
+898 ms with both losses and 530 ms with pushforward (three timed passes
+after warmup, fp32). These small CPU timings do not predict GPU speedups.
+
 ## Validation and results
 
 For convergence, the first stored frame reaching each `val_frame_stride_ms: 2`
@@ -164,6 +231,8 @@ AR predicts rates and integrates them into normalized absolute fields before com
 loss. Its validation `loss` and `rollout_loss` use predictions after a single initial
 seed. This is the selection and early-stopping metric. The additional `one_step_loss`
 starts each forecast from observed fields and a backward-difference velocity.
+Each validation writes `val_rollout_loss` and `val_one_step_loss` to
+`metrics.jsonl`. The summary reports both values at the best rollout epoch.
 A widening difference indicates accumulated rollout error. A high value in both
 metrics also warrants inspecting the local forecast. Only the diagnostic uses
 observations after the initial state.
@@ -176,6 +245,103 @@ peak allocated MiB, throughput, final batch loss and validation/test losses.
 or `time_budget`. With validation data, `model.pt` contains the best weights and
 is published after scoring the test split. Use `crashbench eval RUN_DIR --split ood`
 for a separate OOD evaluation.
+
+## Static solids on HiDeNN E8 and E9
+
+Attach the private `pikachu444/hidenn-e8e9-v1` dataset to the notebook.
+Extract `hidenn_e8_e9.cbtar` as a tar archive into a fresh directory. The
+`crashbench data unpack` command above expects the shell dataset's CSV and
+verification markers. The static reader consumes the extracted JSON and
+Zarr v3 stores directly, without writing an index or changing the data.
+
+```sh
+mkdir -p /kaggle/temp/hidenn
+tar -xf /kaggle/input/hidenn-e8e9-v1/hidenn_e8_e9.cbtar -C /kaggle/temp/hidenn
+crashbench train configs/train/kaggle_static.yaml --example E8 --model crashtral_s \
+  --data-root /kaggle/temp/hidenn --device cuda:0 --output-dir /kaggle/working/runs
+crashbench eval /kaggle/working/runs/crashtral_s_specialist_E8 --split test \
+  --data-root /kaggle/temp/hidenn --device cuda:0
+```
+
+Point `--data-root` at the directory **containing** both example folders.
+Use the unpadded codes `E8` (chip-package thermal warpage) and `E9` (housing
+under pressure). The padded codes `E08` and `E09` select separate shell problems.
+
+```text
+/kaggle/temp/hidenn/
+  E8_chip_package_warpage/
+    index.json
+    <run_id>.zarr/zarr.json
+  E9_housing_press/
+    index.json
+    <run_id>.zarr/zarr.json
+```
+
+To run both examples with the static profile, use the following command.
+The sweep skips any already completed jobs in the output directory.
+
+```sh
+crashbench sweep specialist --config configs/train/kaggle_static.yaml --examples E8 E9 \
+  --models crashtral_s crashtral_m meshgraphnet transolver geotransolver figconvunet \
+  --jobs-per-gpu 1 --data-root /kaggle/temp/hidenn --device cuda:0 \
+  --output-dir /kaggle/working/runs
+```
+
+### Expected static schema
+
+The reader assumes an index such as `{"runs":[{"run_id":"r001"},{"run_id":"r002"}]}`.
+A bare list of IDs, filenames, or records also works. Other accepted list keys
+are `samples`, `records`, `entries`, `items`, `run_ids` and `data`. An ID-keyed map or
+separate `train` and `test` arrays are accepted. Records may use `id` for the
+identifier or a local `path`, `zarr_path`, `zarr` or `store` for the filename.
+Each store's root `split` attribute determines membership. The original 40
+test runs remain fixed. Within each example, sort the 200 training IDs by
+SHA-256 of the UTF-8 string `20261215:<run_id>`. The first 20 become validation
+and the remaining 180 train the model. Smaller fixtures hold out a rounded 10%.
+
+Each store has `mesh/coords` of shape (N, 3), zero-based `mesh/tets` of
+shape (E, 10), `mesh/elem_part` of shape (E,), `fields/displacement` of shape
+(1, N, 3), and `time` equal to `[0]`. Each run contributes one sample per epoch.
+The six generator inputs are numeric attributes on the `params` group, or a
+nested `params` object. The reader sorts the names and checks them against
+the training set. Checkpoints retain the parameter and displacement means
+and population standard deviations fitted on training runs only. Constant
+inputs use a scale of one. Models receive no time features. The loss uses only
+displacement and ignores weights for fields absent from the static stores.
+
+The assumed root QoI attribute is `"qoi": {"node_id": 42, "component": 2}`.
+It also accepts `node`, `node_index` or `node_idx`, `comp`, or a two-item array. Numeric
+indices default to zero-based row and axis offsets. In the QoI object set
+`node_index_base` and/or `component_index_base` to 1 for one-based data.
+For example, `z`, `uz` and `u3` all select the third displacement component.
+Check the producer's convention before comparing results, since an in-range
+index alone cannot distinguish the two bases.
+
+### Models and scores
+
+MeshGraphNet splits each of the six corner edges at its midside node using
+[CalculiX C3D10 ordering, §6.2.7, Figure 63](https://www.dhondt.de/ccx_2.23.pdf#page=101).
+The graph uses the stored morphed coordinates and both directions of each
+unique segment. Set `models.meshgraphnet.face_diagonals: true` in the profile
+to connect the three midside nodes of each face to each other. This adds
+the central triangle on each face. An isolated tet has 24 directed edges
+by default and 48 with this option. Transolver, GeoTransolver and FIGConvUNet
+operate on nodes. Crashtral-lite groups elements within each part across
+shared six-node faces and uses no connector tokens. The single frame has
+no next state, so `meshgraphnet_ar` is skipped before training or calibration.
+Use `bench --config configs/train/kaggle_static.yaml --example E8` with
+`--models` and `--data-root` to measure throughput. The E01 shell estimates
+do not cover these solids.
+
+In `test.json`, `overall.relative_l2_displacement` averages the run-level
+ratios `||prediction - reference||₂ / ||reference||₂` over all nodes and axes.
+Multiply by 100 for percent. A zero reference norm gives a null ratio and
+`relative_l2_runs` counts the defined ratios. Every run contributes to
+`overall.qoi_mae`, the mean absolute error at its specified node and component.
+The defaults `data.displacement_unit: mm` and `data.qoi_unit: um` multiply
+the absolute component error by 1,000 to report µm. Both settings accept
+`m`, `mm`, `um` or `µm`. See `per_run` for individual errors and
+`sweep_status.csv` for the two test means and reporting unit.
 
 ## Restart after a timeout
 

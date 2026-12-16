@@ -1,4 +1,4 @@
-"""Evaluate a saved model on a complete split with physical-unit RMSEs.
+"""Evaluate a saved model on a complete split in physical units.
 
 Run from the workspace root with python -m crashbench.eval.evaluate RUN_DIR --split test.
 """
@@ -15,7 +15,7 @@ from crashbench.train.common import advance, build_model, configure_data, initia
 
 import torch
 from crashbench.data import CrashDataset, FIELDS, FieldStats
-from .metrics import Errors
+from .metrics import Errors, qoi_scale, static_errors
 
 
 def _score_frames(times: torch.Tensor, split: str, cfg: dict) -> range | list[int]:
@@ -31,14 +31,48 @@ def _score_frames(times: torch.Tensor, split: str, cfg: dict) -> range | list[in
     return (crossed.nonzero().flatten() + 1).tolist()
 
 
+def _evaluate_static(model, data, stats, cfg, device) -> dict:
+    """Score the sole equilibrium solution, giving each run equal weight."""
+    options = cfg.get("data", {})
+    unit = options.get("qoi_unit", "um")
+    scale = qoi_scale(options.get("displacement_unit", "mm"), unit)
+    loss_sum = 0.0
+    rows = []
+    for i, run in enumerate(data.runs):
+        sample = data.sample(i, 0).to(device)
+        if sample.mesh.qoi is None:
+            raise ValueError(f"missing static QoI in {run.name}")
+        params = stats.normalize_params(sample)
+        with torch.autocast(device.type, enabled=cfg["amp"] and device.type == "cuda"):
+            out = model(sample.mesh, params, sample.time)
+        loss = weighted_mse(out, stats.normalize(sample.targets), cfg["weights"]).item()
+        if not math.isfinite(loss):
+            raise FloatingPointError(f"nonfinite prediction in {run.name}")
+        loss_sum += loss
+        errors = static_errors(stats.physical(out)["displacement"], sample.targets["displacement"],
+                               sample.mesh.qoi, scale)
+        rows.append(dict(example=run.example, run_id=run.run_id, **errors))
+
+    # A zero reference norm leaves the ratio undefined. Such runs still
+    # contribute to the normalized training objective and the absolute QoI.
+    ratios = [r["relative_l2_displacement"] for r in rows if r["relative_l2_displacement"] is not None]
+    overall = dict(relative_l2_displacement=sum(ratios) / len(ratios) if ratios else None,
+                   relative_l2_runs=len(ratios),
+                   qoi_mae=sum(r["qoi_absolute_error"] for r in rows) / len(rows))
+    return dict(split=data.split, runs=len(rows), loss=loss_sum / len(rows),
+                qoi_unit=unit, overall=overall, per_run=rows)
+
+
 @torch.no_grad()
 def evaluate(
     model: torch.nn.Module, data: CrashDataset, stats: FieldStats, cfg: dict, device: torch.device
 ) -> dict:
-    """For AR seed once at t0. Score the same noninitial frames for every model."""
+    """Score static solutions once or trajectories after the initial frame."""
     if not len(data):
         raise ValueError(f"no runs in split {data.split}")
     model.eval()
+    if stats.param_names:
+        return _evaluate_static(model, data, stats, cfg, device)
     total, by_part, by_time = Errors(), defaultdict(Errors), []
     loss_sum = one_step_sum = 0.0
     ar = cfg["model"] == "meshgraphnet_ar"
@@ -132,7 +166,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--device", default="cpu", help="cpu, cuda or cuda:<index>")
     args = parser.parse_args(argv)
     report = evaluate_checkpoint(args.directory, args.split, args.device, args.index, data_root=args.data_root)
-    keys = ("split", "runs", "loss", "rollout_loss", "one_step_loss", "overall")
+    keys = ("split", "runs", "loss", "rollout_loss", "one_step_loss", "qoi_unit", "overall")
     print(json.dumps({k: report[k] for k in keys if k in report}, indent=2))
 
 

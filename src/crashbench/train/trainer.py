@@ -15,7 +15,7 @@ from crashbench.data import CrashDataset, FieldStats
 from crashbench.eval.evaluate import evaluate
 from crashbench.models.lora import configure_finetune
 from crashbench.train.checkpoint import atomic_save, capture_rng, config_hash, load_resume, restore_rng
-from crashbench.train.common import build_model, configure_data, load_config, output_root
+from crashbench.train.common import build_model, configure_data, load_config, output_root, skip_reason
 from .batching import Queries, loader, training_loss
 from .engine import batch_size, initialize, learning_rate_factor, settings, update
 from .sampling import EpochSampler
@@ -69,6 +69,9 @@ def train(cfg: dict, device_name: str = "cpu", root: Path | None = None, *,
           gpu_shared: bool = False, standalone_samples_per_second: float | None = None,
           vram_target_gb: float | None = None, calibrated_batch_size: int | None = None) -> dict:
     """Resume at the next unconsumed batch and publish the validation selection last."""
+    if reason := skip_reason(cfg):
+        logger.warning("Skipping %s. %s", cfg["name"], reason)
+        return dict(name=cfg["name"], status="skipped", reason=reason)
     session_start = perf_counter()
     root = output_root(cfg, root)
     cfg = settings(configure_data(cfg, None, None))
@@ -146,12 +149,12 @@ def train(cfg: dict, device_name: str = "cpu", root: Path | None = None, *,
 
     def stopped_by():
         if convergence:
+            if elapsed >= cfg["max_hours"] * 3600:
+                return "max_hours"
             if stale >= cfg["patience"]:
                 return "early_stopping"
             if epochs >= cfg["max_epochs"]:
                 return "max_epochs"
-            if elapsed >= cfg["max_hours"] * 3600:
-                return "max_hours"
         elif max_steps is not None:
             if steps >= max_steps:
                 return "max_steps"
@@ -194,6 +197,7 @@ def train(cfg: dict, device_name: str = "cpu", root: Path | None = None, *,
             else:
                 stale += 1
         _log(directory, dict(step=steps, epoch=epoch, val_loss=value,
+                             val_rollout_loss=report.get("rollout_loss"),
                              val_one_step_loss=report.get("one_step_loss"), stale_validations=stale))
 
     if pending:
@@ -256,6 +260,7 @@ def train(cfg: dict, device_name: str = "cpu", root: Path | None = None, *,
     speed = samples / max(elapsed, 1e-12)
     val_loss = best["report"]["loss"] if best else None
     summary = dict(name=cfg["name"], params=info["params"], budget_s=budget, max_steps=max_steps,
+                   max_hours=cfg["max_hours"], converged=stopped_by() == "early_stopping",
                    stopped_by=stopped_by(), epochs=epochs, best_epoch=best.get("epoch") if best else None,
                    seconds=elapsed, time_to_best_s=best.get("seconds") if best else None,
                    steps=steps, samples=samples, batch_size=size, it_s=steps / max(elapsed, 1e-12),
@@ -264,8 +269,12 @@ def train(cfg: dict, device_name: str = "cpu", root: Path | None = None, *,
                    standalone_samples_per_second=standalone if gpu_shared else speed,
                    train_loss=total / samples, final_train_loss=last_loss, best_val_loss=val_loss,
                    val_loss=val_loss, val_one_step_loss=best["report"].get("one_step_loss") if best else None,
+                   val_rollout_loss=best["report"].get("rollout_loss") if best else None,
                    test_loss=test["loss"] if test else None,
                    val_runs=len(val_data), train_runs=len(train_data), test_runs=len(test_data))
+    if test and stats.param_names:
+        summary.update(test_relative_l2_displacement=test["overall"]["relative_l2_displacement"],
+                       test_qoi_mae=test["overall"]["qoi_mae"], qoi_unit=test["qoi_unit"])
     _log(directory, summary)
     manifest.write_text(json.dumps({**info, **summary, **runs}, indent=2, allow_nan=False), encoding="utf-8")
     atomic_save(snapshot(), directory / "model.pt")

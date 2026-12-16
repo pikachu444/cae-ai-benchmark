@@ -10,7 +10,7 @@ from crashbench.models.registry import build_model
 from .losses import advance, initial_state, rollout_loss, weighted_mse
 
 __all__ = ['load_config', 'build_model', 'advance', 'initial_state', 'rollout_loss', 'weighted_mse',
-           'select_device', 'output_root', 'configure_data']
+           'select_device', 'output_root', 'configure_data', 'skip_reason']
 
 
 def output_root(cfg: dict, override: str | Path | None = None) -> Path:
@@ -20,15 +20,24 @@ def output_root(cfg: dict, override: str | Path | None = None) -> Path:
 
 
 def configure_data(cfg: dict, data_root: str | Path | None, index: str | Path | None) -> dict:
-    """Allow the CSV and the stores it describes to live on separate mounts."""
+    """Support a static example tree or a CSV on a separate mount from its stores."""
     cfg = {key: str(value) if isinstance(value, Path) else value for key, value in cfg.items()}
     if data_root is not None:
         cfg["data_root"] = str(data_root)
     if index is not None:
         cfg["index"] = str(index)
+    elif cfg.get("data", {}).get("static"):
+        if data_root is not None or cfg.get("index") in ("data", "data/index.csv"):
+            cfg["index"] = cfg.get("data_root", "data")
     elif data_root is not None or (cfg.get("data_root") and cfg.get("index") == "data/index.csv"):
         cfg["index"] = str(Path(cfg["data_root"]) / "index.csv")
     return cfg
+
+
+def skip_reason(cfg: dict) -> str | None:
+    if cfg.get("data", {}).get("static") and cfg["model"] == "meshgraphnet_ar":
+        return "meshgraphnet_ar requires a time series and static runs have only one frame"
+    return None
 
 
 def gpu_id(index: int) -> str:

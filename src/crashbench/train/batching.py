@@ -68,13 +68,13 @@ def loader(queries, batches, cfg, device):
                       generator=torch.Generator().manual_seed(cfg["seed"]))
 
 
-def _predict(model, samples, times, states=None, dt=None):
+def _predict(model, samples, times, stats, states=None, dt=None):
     if len(samples) == 1:
         sample = samples[0]
         kwargs = {} if states is None else dict(previous=states[0], dt=dt[0])
-        return [model(sample.mesh, sample.params, times[0], **kwargs)]
+        return [model(sample.mesh, stats.normalize_params(sample), times[0], **kwargs)]
     kwargs = {} if states is None else dict(previous=states, dt=torch.stack(dt))
-    return model([s.mesh for s in samples], torch.stack([s.params for s in samples]),
+    return model([s.mesh for s in samples], torch.stack([stats.normalize_params(s) for s in samples]),
                  torch.stack(times), **kwargs)
 
 
@@ -84,7 +84,7 @@ def training_loss(model, batch: Batch, stats, cfg):
     targets = [stats.normalize(s.targets) for s in samples]
     weights = cfg["weights"]
     if cfg["model"] != "meshgraphnet_ar":
-        predictions = _predict(model, samples, [s.time for s in samples])
+        predictions = _predict(model, samples, [s.time for s in samples], stats)
         return torch.stack([weighted_mse(p, y, weights)
                             for p, y in zip(predictions, targets, strict=True)]).mean()
 
@@ -97,6 +97,11 @@ def training_loss(model, batch: Batch, stats, cfg):
         else:
             velocity = (y["displacement"][1] - y["displacement"][0]) / (s.time[1] - s.time[0])
             states.append(dict({k: v[1] for k, v in y.items()}, velocity=velocity))
+    noise = cfg.get("ar_noise_std", 0)
+    if noise:
+        states = [{k: v + noise * torch.randn_like(v) if k != "velocity" else v
+                   for k, v in state.items()} for state in states]
+    pushforward = cfg.get("ar_pushforward", False)
     losses = [[] for _ in samples]
     for step in range(cfg["rollout_steps"]):
         active = [i for i, s in enumerate(samples) if starts[i] + step < len(s.time)]
@@ -105,9 +110,16 @@ def training_loss(model, batch: Batch, stats, cfg):
         indices = [starts[i] + step for i in active]
         times = [samples[i].time[j] for i, j in zip(active, indices)]
         dt = [t - samples[i].time[j - 1] for i, j, t in zip(active, indices, times)]
-        preds = _predict(model, [samples[i] for i in active], times, [states[i] for i in active], dt)
-        for i, j, delta, pred in zip(active, indices, dt, preds, strict=True):
+        # Short trajectories can end before their batch mates. Each window's
+        # own final step must retain gradients, including a one-step window.
+        final = [j == len(samples[i].time) - 1 for i, j in zip(active, indices, strict=True)]
+        with torch.set_grad_enabled(torch.is_grad_enabled() and (not pushforward or any(final))):
+            preds = _predict(model, [samples[i] for i in active], times, stats, [states[i] for i in active], dt)
+        for i, j, delta, pred, last in zip(active, indices, dt, preds, final, strict=True):
             velocity = (pred["displacement"] - states[i]["displacement"]) / delta
             states[i] = dict(pred, velocity=velocity)
+            if pushforward and not last:
+                states[i] = {k: v.detach() for k, v in states[i].items()}
+                continue
             losses[i].append(weighted_mse(pred, {k: v[j] for k, v in targets[i].items()}, weights))
     return torch.stack([torch.stack(window).mean() for window in losses]).mean()

@@ -46,6 +46,11 @@ def settings(cfg):
         raise ValueError("minutes must be positive")
     if not 0 <= cfg["min_delta_rel"] < 1:
         raise ValueError("min_delta_rel must be in [0, 1)")
+    if not isinstance(cfg.get("ar_pushforward", False), bool):
+        raise ValueError("ar_pushforward must be a boolean")
+    noise = cfg.get("ar_noise_std", 0)
+    if type(noise) not in (int, float) or not math.isfinite(noise) or noise < 0:
+        raise ValueError("ar_noise_std must be finite and nonnegative")
     return cfg
 
 

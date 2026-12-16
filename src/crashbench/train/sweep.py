@@ -6,25 +6,28 @@ from collections import deque
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import csv
 import json
+import logging
 import math
 import multiprocessing
 from pathlib import Path
 import re
 import subprocess
 
+from crashbench.config import load_profile
 from crashbench.logging import configure_logging
 from .bench import benchmark
 from .checkpoint import config_hash
-from .common import configure_data, gpu_id, load_config, output_root
+from .common import configure_data, gpu_id, load_config, output_root, skip_reason
 from .estimate import expand_examples
 from .trainer import train
 
 
 _METRICS = (
-    "stopped_by", "epochs", "best_epoch", "steps", "samples", "seconds", "time_to_best_s",
+    "stopped_by", "converged", "epochs", "best_epoch", "steps", "samples", "seconds", "time_to_best_s",
     "wall_time_s", "gpu_hours", "gpu_name", "gpu_shared", "peak_vram_MiB", "batch_size",
     "samples_per_second", "standalone_samples_per_second", "val_loss", "best_val_loss",
-    "val_one_step_loss", "final_train_loss", "test_loss",
+    "val_one_step_loss", "val_rollout_loss", "final_train_loss", "test_loss",
+    "test_relative_l2_displacement", "test_qoi_mae", "qoi_unit",
 )
 
 
@@ -33,8 +36,8 @@ def _write_status(root: Path, rows: list[dict]) -> None:
     temp = path.with_suffix(".csv.tmp")
     with temp.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=[
-            "name", "example", "model", "stop", "max_epochs", "patience", "min_delta_rel",
-            "budget_min", "device", "status", "action", *_METRICS, "error",
+            "name", "example", "model", "stop", "max_epochs", "max_hours", "patience", "min_delta_rel",
+            "budget_min", "device", "status", "action", "reason", *_METRICS, "error",
         ])
         writer.writeheader()
         writer.writerows(rows)
@@ -43,7 +46,8 @@ def _write_status(root: Path, rows: list[dict]) -> None:
 
 def _limits(cfg: dict) -> dict:
     stop = "max_steps" if cfg.get("max_steps") is not None else cfg.get("stop", "time_budget")
-    return dict(stop=stop, max_epochs=cfg.get("max_epochs"), patience=cfg.get("patience"),
+    return dict(stop=stop, max_epochs=cfg.get("max_epochs"), max_hours=cfg.get("max_hours"),
+                patience=cfg.get("patience"),
                 min_delta_rel=cfg.get("min_delta_rel"),
                 budget_min=cfg.get("minutes") if stop == "time_budget" else None)
 
@@ -53,6 +57,8 @@ def _finished(row: dict, report: dict) -> None:
         # Skipped runs can predate the current sweep settings.
         row.update(_limits(report["config"]), device=report.get("device", row["device"]))
     row.update(status="finished", **{key: report[key] for key in _METRICS if key in report})
+    if "stopped_by" in report and "converged" not in report:
+        row["converged"] = report["stopped_by"] == "early_stopping"
 
 
 def _failed(row: dict, exc: BaseException) -> None:
@@ -107,7 +113,7 @@ def _calibrate(group, rows, root, device, workers):
             settings = {k: cfg.get(k) for k in (
                 "model", "model_args", "examples", "batch_size", "amp", "checkpointing", "compile",
                 "cache", "num_workers", "same_run_batches", "frames_per_run_per_epoch",
-                "ar_frame_stride", "rollout_steps", "data",
+                "ar_frame_stride", "rollout_steps", "ar_pushforward", "ar_noise_std", "data",
             )}
             settings.update(gpu_name=gpu, vram_target_gb=target)
             path = cache / f"{row['model']}_{row['example']}_{config_hash(settings)}.json"
@@ -174,7 +180,10 @@ def specialist(configs: list[dict], root: Path, device: str, jobs_per_gpu: int =
         directory = root / cfg["name"]
         row = dict(name=cfg["name"], example=cfg["examples"][0], model=cfg["model"],
                    device=device, status="pending", action="started", **_limits(cfg))
-        if (directory / "model.pt").is_file():
+        if reason := skip_reason(cfg):
+            row.update(status="skipped", action="skipped", reason=reason)
+            logging.getLogger(__name__).warning("Skipping %s. %s", cfg["name"], reason)
+        elif (directory / "model.pt").is_file():
             row["action"] = "skipped"
             _finished(row, _previous(directory))
         else:
@@ -204,9 +213,10 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="crashbench sweep", description=__doc__)
     parser.add_argument("regime", choices=["specialist"])
     parser.add_argument("--config", type=Path, default=Path("configs/train/kaggle_specialist.yaml"))
-    parser.add_argument("--examples", nargs="+", default=["E01..E10"])
+    parser.add_argument("--examples", nargs="+")
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--max-epochs", type=int)
+    parser.add_argument("--max-hours", type=float, help="override all per-model convergence time limits")
     parser.add_argument("--patience", type=int)
     parser.add_argument("--min-delta", dest="min_delta_rel", type=float, help="relative improvement threshold")
     parser.add_argument("--jobs-per-gpu", type=int, default=2, help="concurrent runs on the selected GPU")
@@ -222,14 +232,16 @@ def main(argv: list[str] | None = None) -> None:
             parser.error(f"--{name.replace('_', '-')} must be positive")
     if args.min_delta_rel is not None and not 0 <= args.min_delta_rel < 1:
         parser.error("--min-delta must be in [0, 1)")
-    overrides = {key: getattr(args, key) for key in ("max_epochs", "patience", "min_delta_rel")
+    if args.max_hours is not None and (not math.isfinite(args.max_hours) or args.max_hours <= 0):
+        parser.error("--max-hours must be positive")
+    overrides = {key: getattr(args, key) for key in ("max_epochs", "max_hours", "patience", "min_delta_rel")
                  if getattr(args, key) is not None}
     if args.budget_min is not None:
         if overrides or not math.isfinite(args.budget_min) or args.budget_min <= 0:
             parser.error("--budget-min requires a positive value and cannot be combined with convergence options")
         overrides.update(stop="time_budget", minutes=args.budget_min)
     configs = []
-    for example in expand_examples(args.examples):
+    for example in expand_examples(args.examples or load_profile(args.config)["examples"]):
         for model in dict.fromkeys(args.models):
             cfg = load_config(args.config, model=model, example=example)
             cfg.update(overrides)
