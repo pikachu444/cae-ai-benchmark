@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ MIN_RAM_GIB = 3.0
 POLL_S = 600
 CODEX_MODEL = "gpt-6.3-astra"  # Astra6.3, the model taking over (HANDOFF.md)
 HEAVY = ["crashtral_m", "geotransolver", "figconvunet"]
+R1_MODELS = ["crashtral_s", "crashtral_m", "transolver", "geotransolver", "figconvunet"]
 R1_EXAMPLES = ["E01", "E05", "E06", "E07", "E02"]
 
 
@@ -204,7 +206,7 @@ def r1_decisions() -> list[R1Decision]:
     rows = {(r.get("example"), r.get("model")): r for r in summary if isinstance(r, dict)}
     decisions = []
     for example in R1_EXAMPLES:
-        for model in HEAVY:
+        for model in R1_MODELS:
             source = R1 / example / model
             run = read_summary(source / "run.json")
             row = rows.get((example, model), {})
@@ -219,9 +221,20 @@ def r1_decisions() -> list[R1Decision]:
     return decisions
 
 
+def r1_summary(decisions: list[R1Decision]) -> str:
+    counts = Counter(item.action for item in decisions)
+    resume, fresh = counts["재개"], counts["새로 학습"]
+    short = counts["보고만 (15 미만)"]
+    return (f"Kaggle 1차 {len(decisions)}개 조합: 수렴 {counts['건너뜀'] + short}건, "
+            f"미수렴 {resume + fresh}건, 판정 보류 {counts['판정 보류']}건 "
+            f"(15 epoch 미만 보고 {short}건, 재개 {resume}건, 새로 학습 {fresh}건)")
+
+
 def r1_steps() -> list[tuple[str, list[str]]]:
+    decisions = r1_decisions()
+    log(r1_summary(decisions))
     steps = []
-    for item in r1_decisions():
+    for item in decisions:
         example, model = item.example, item.model
         if item.action == "건너뜀":
             continue
@@ -310,21 +323,18 @@ def main() -> None:
     CURRENT.update(step="학습 시작 준비", why="")
     pending = queue()
     r1_added = False
-    while pending:
+    while pending or not r1_added:
         if not r1_added and (R1 / "DONE").is_file():
             r1_added = True
-            extra = r1_steps()
-            log(f"runs_r1/DONE found: {len(extra)} unconverged r1 pairs queued next")
-            pending = extra + pending
-        name, command = pending.pop(0)
-        run_step(name, command)
-        if not pending and not r1_added:
+            pending = r1_steps() + pending
+        if pending:
+            name, command = pending.pop(0)
+            run_step(name, command)
+        elif not r1_added:
             log("queue empty; waiting for runs_r1/DONE")
             CURRENT.update(step="runs_r1/DONE 대기", why="")
             while not (R1 / "DONE").is_file():
                 time.sleep(POLL_S)
-            r1_added = True
-            pending = r1_steps()
     CURRENT.update(step="모든 단계 완료", why="")
     write_status()
     log("all laptop steps finished; see logs/laptop_train and experiments/laptop/runs")
@@ -333,12 +343,16 @@ def main() -> None:
 if __name__ == "__main__":
     if "--once" in sys.argv:
         r1_done = (R1 / "DONE").is_file()
-        log(f"check: batch_finished={batch_finished()} gpu={gpu_free()} ram={ram_free_gib():.1f} GiB "
+        # The GPU process list may contain full user paths.
+        free, _ = gpu_free()
+        log(f"check: batch_finished={batch_finished()} vram_free={free} MiB ram={ram_free_gib():.1f} GiB "
             f"r1_done={r1_done} steps={len(queue())}")
         if r1_done:
+            decisions = r1_decisions()
+            print(r1_summary(decisions))
             print("| 예제 | 모델 | epoch | stopped_by | 판정 |")
             print("|---|---|---:|---|---|")
-            for item in r1_decisions():
+            for item in decisions:
                 count = item.epochs if item.epochs is not None else "-"
                 print(f"| {item.example} | {item.model} | {count} | {item.stopped_by} | {item.action} |")
     else:
