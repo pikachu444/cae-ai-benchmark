@@ -56,8 +56,9 @@ def recover():
         saved["session"] == rd(f / "identity.json")["session"]
         and saved["commit"] == launch["code"]
     )
+    assert not (dest / "verified.json").exists()
     record(
-        dest,
+        dest / "by_case",
         dict(
             source=sha(chk),
             policy=sha(V / "conf/decision_v9.json"),
@@ -69,7 +70,16 @@ def recover():
     t = Trial(root / "prepared", spec, "cpu")
     t.model.load_state_dict(saved["state"], strict=True)
     start = time.monotonic()
-    result = t.validation(lambda: None)
+    result = []
+    for rid in list(t.meta["val"]):
+        # The model and validation objective are unchanged. Keep each finished case
+        # durable across host disconnects and validate only one design at a time.
+        t.meta = dict(t.meta, val=[rid])
+        (metrics,) = t.validation(lambda: None)
+        assert metrics["id"] == rid
+        dump(dest / "by_case" / (rid + ".json"), metrics)
+        result.append(metrics)
+        print("verified", rid, metrics["rel_pct"], flush=True)
     logs = list(
         map(
             __import__("json").loads, (f / "gpu0/events.jsonl").read_text().splitlines()
