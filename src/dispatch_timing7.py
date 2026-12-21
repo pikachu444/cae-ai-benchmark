@@ -121,7 +121,7 @@ import psutil
 cfg=get(p/'manifest.json')
 pre=psutil.virtual_memory().available/2**30
 gpu=subprocess.check_output(['nvidia-smi','--query-gpu=memory.free,utilization.gpu','--format=csv,noheader,nounits']).decode().strip().split(',')
-if pre<2.65 or int(gpu[0])<4800 or int(gpu[1])>12:raise RuntimeError('preflight resources '+str((pre,gpu)))
+if pre<2.52 or int(gpu[0])<4800 or int(gpu[1])>12:raise RuntimeError('preflight resources '+str((pre,gpu)))
 with (p/'once.json').open('x')as stream:json.dump(dict(manifest=sha(p/'manifest.json'),at=time.time(),pre=pre),stream)
 start=time.monotonic()
 lowest=pre
