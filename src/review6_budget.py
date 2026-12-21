@@ -1,10 +1,10 @@
 """Appendix H.1 style matched updates. Accounting only. Cannot submit or run an optimizer."""
 
 from context import V, C, REP, sha, record, rd, rows, table, dump
-import math
 
 
 def main():
+    """Appendix H.1. Rescale archived timings for a fixed update count."""
     path = V / "out/review6/budget"
     ledger = V / "conf/primary.csv"
     raw = rows(ledger)
