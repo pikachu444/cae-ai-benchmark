@@ -1,0 +1,238 @@
+{
+ "locked": "2026-12-21T03:45:38.230446+00:00",
+ "lib": "7bdc3a01dddfb621913e1374a487d499f683a61f9c145c8ebd8fb5a2a51e0c32",
+ "settings": {
+  "fe": {
+   "engine_win64.exe": "7530cba04c5e73fa93167496d5e11476318084c84fff9c6b0dfccc35267a81a9",
+   "starter_win64.exe": "606b8d9785bb79305ede5e1467fff6e07331678ae619fe9d4e118df6c5c1309e",
+   "run_opencourant.ps1": "83cd67f8f2dca77e43654e7d7b51aecc75bf0e9df8b243f84cbb144c3f604ca9",
+   "pilot.py": "33d079e0c17ebef8fd0693535d5323de0a7d6d14138d44a08602374724f0cccd",
+   "qc.py": "d0a4d8dcb8cb6947ea1f64e81a1132b2efbdda22df78e24c56a687f48a3a7aec",
+   "to_zarr.py": "6f59098f39e1584f353ee75c65ea582141641f5aacfaae2aecc9187e12713c97"
+  },
+  "solver_src": {
+   "impact_assembly.cpp": "431d5a28426e6fb2f08ffb675e4ae7602cb7189fd364ace3d473a3f9b84597a9",
+   "impact_shell.cpp": "5a644f4c8a050eb60ef6eb049eaae3c62570773371bcf80026ffa1f9299e892a",
+   "common_impact.py": "1a1442800c483d12673d8ebd22660a644ae73fee141778340142b348003000d7",
+   "common_assembly.py": "0d8174b8ac4bdcd7c9468f16650b7dd249d2b83c2b919b1453fdb504b3506bc1",
+   "impact_data.py": "b51982e3e50caf24afcbe8ff50cc72c39e6e045c2ad1f8fc21ab2ba78fe98b96",
+   "shell_patch.py": "d59483ab47cf008ef8522aae64ff3ec4772829fc8c2650948bf857fc614334e6"
+  },
+  "step_ms": 0.00013,
+  "compiler": [
+   "g++",
+   "-fPIC",
+   "-shared",
+   "-O3",
+   "-std=c++17"
+  ],
+  "compiler_version": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "metric": "body all frames >0 RMSE mm and peak and timing",
+  "limits": {
+   "energy_error_full": 0.05,
+   "hg_ratio": 0.1,
+   "part_he_ratio": 0.1,
+   "dt_drop": 10
+  },
+  "generator": "632aeea700505799b02a6df6f476af610f9900a3",
+  "seed": 24122107
+ },
+ "designs": [
+  {
+   "id": "E04_9001",
+   "deck": "0a50bb2f36195f47586cc77cbc0a47c2b197775580e06b5e13c28f0f68d81bbc",
+   "json": "dad632883517d52d1eb88b453cb040525b7eae67a5e253e09cf7577e8fc036a5",
+   "params": {
+    "thickness": 1.422466,
+    "diameter": 61.050698,
+    "velocity": 9.403285,
+    "offset": 17.50302,
+    "friction": 0.153197
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "3ffc6e061bcc05adf05b55e364042af48d39607d9fbc15bc2c85d8de83b0ff91"
+  },
+  {
+   "id": "E04_9002",
+   "deck": "d02b68f72d60ec094485d8703b07004ca06e1392a5f2bf321da72be3e8161f6b",
+   "json": "835b9c4b27134e1c40d6774ce9a79f5630f963c7fb55ba9b5f47e8053916226f",
+   "params": {
+    "thickness": 1.599795,
+    "diameter": 66.471281,
+    "velocity": 10.47778,
+    "offset": 37.199702,
+    "friction": 0.198953
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "bfd8aee6e21d860298e3b3ba83dff00d08befe0872b6bcee97493641cfe3ac7d"
+  },
+  {
+   "id": "E04_9003",
+   "deck": "bfe296e0e92a95a676b65dbc2168c863c91cdf18404f11ad86962c305dd86a09",
+   "json": "79b5d809ea9c6b718f45c3fdf2848cf5b4ecacbd4772b3d614c07dc6bfc37995",
+   "params": {
+    "thickness": 1.469953,
+    "diameter": 62.829285,
+    "velocity": 10.247346,
+    "offset": 18.916504,
+    "friction": 0.2199
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "7d63962efc948c49a0e94cb1385bed360f7736713292550fe4466b6a0259ddd8"
+  },
+  {
+   "id": "E08_9001",
+   "deck": "416cc6823e7b4217970827433526a89f600ae30e581b057427e319e5809f4ea6",
+   "json": "4b2f3782930bedf70cfa3f161fbfdae4c37440474e4076e32b7f61f318694f55",
+   "params": {
+    "pole_x": 12.753685,
+    "beam_thickness": 1.465781,
+    "panel_gap": 20.741676,
+    "velocity": 11.348294,
+    "friction": 0.240372
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "59a6c78686dce53193c953befe6d69049e1f922cc4882b212ec7beb372e38460"
+  },
+  {
+   "id": "E08_9002",
+   "deck": "95711321cecf806c7cccc2c679b711ab464ecaa49952cf377968302c0a2ada73",
+   "json": "248541876b74c72d6c12c0b91de413bd53d1b9c854badbc2d793219a062b6345",
+   "params": {
+    "pole_x": 16.007466,
+    "beam_thickness": 1.245646,
+    "panel_gap": 21.659748,
+    "velocity": 9.512065,
+    "friction": 0.142692
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "64b45c4c73aa997515059af9dd8d4b1b3c4dee8d9bc9718acb218802d2dcbec3"
+  },
+  {
+   "id": "E08_9003",
+   "deck": "8c94498f8d3436362875ec8ade0c7932103d7d9c2dd203962c8b125b81a9b4d1",
+   "json": "605ea6ddfc76cb1784536209abe5c8cd8b5e6e00eecc89034c8d18359c1666fe",
+   "params": {
+    "pole_x": -7.88515,
+    "beam_thickness": 1.415948,
+    "panel_gap": 19.683911,
+    "velocity": 10.569939,
+    "friction": 0.192805
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "ce8e1da405d711fdac791933796613f8cb7b9e65ecfc739490413cdcc6cb7f8e"
+  },
+  {
+   "id": "E01_9001",
+   "deck": "23798f5a41597be5ab6fdc0cc0ae904fb68eeb51761552b3fa376800e7c00f75",
+   "json": "513cf2dadf9097282ef1918a0988645e9df3f186a8d77476fd18fb1e4291c5ed",
+   "params": {
+    "thickness": 1.471898,
+    "velocity": 10.566633,
+    "mass": 83.258544,
+    "friction": 0.195483
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "486d3501ca6bc23a1aad46d7263c284821340ae411b641eaeabac88b17a12349"
+  },
+  {
+   "id": "E02_9001",
+   "deck": "59b8f0d3094c73b139860ebd1977095aae5b236b787324ba148019cc4627452e",
+   "json": "433ef10065f87be0971505246cf2e3f46cd586b218d1a028810a70322ddd1b54",
+   "params": {
+    "thickness": 1.709819,
+    "angle": 22.731,
+    "friction": 0.181338
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "4649fb70a5afc7567a3f904917fdbab053ffbd840378a4773c16dcc7b71d224c"
+  },
+  {
+   "id": "E03_9001",
+   "deck": "897ea44cb80757968202a06391a2e7a8d4222c957a66ea56ecd4c3ff191c15e5",
+   "json": "ff2ca348c833b31c76992a62e2afe046e37f69c179df2131f34cb318c41eb0bd",
+   "params": {
+    "thickness": 1.454429,
+    "span": 345.014094,
+    "velocity": 8.168641,
+    "friction": 0.213188
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "dac879804fab87c1939064fc63576a0349f68c62701cefda603393f55dfad89a"
+  },
+  {
+   "id": "E05_9001",
+   "deck": "5eb9d1da8538e4cabd44b75e7bbeb6e88019e347bbd971698d689cd2f5166272",
+   "json": "377f1710efde2d5e7f105328d3142446fe6c7ed6aad0e281ca203522da6b529a",
+   "params": {
+    "taper_ratio": 0.845343,
+    "groove_depth": 2.063899,
+    "groove_position": 26.402339,
+    "thickness": 1.84597,
+    "friction": 0.25996
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "c00d21429f95a884656bd5ef4f941310f9c372d13a3875bc70348395b2e6ac8e"
+  },
+  {
+   "id": "E06_9001",
+   "deck": "ff0136c968f4af3c25a1e0d1413f1d408b2b8c7f7ea8cd5cdc69683e6e07ea57",
+   "json": "d507bbd610cd05b14b81888959d1e783b3c17c366e0eb8dfb780a9d51bf71ecd",
+   "params": {
+    "weld_pitch": 42.896946,
+    "thickness_front": 1.515136,
+    "thickness_rear": 1.082363,
+    "velocity": 10.865184,
+    "friction": 0.135176
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "d9a965411e17e98f8218102f7a30f791ce9ffcd63b61f39bd18734a8f533601f"
+  },
+  {
+   "id": "E07_9001",
+   "deck": "1d6fe2a7cc395f0c6039aac6d7c052c2838f1807f3593406a5d66b4dbd8c09ff",
+   "json": "ef75de65c7037284fb880619fa6f56cec85de7a5f094304871ec932b1b5bee76",
+   "params": {
+    "bumper_thickness": 1.589883,
+    "box_thickness": 1.179835,
+    "back_thickness": 2.212802,
+    "offset": 0.4,
+    "velocity": 10.927378,
+    "friction": 0.133103
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "b1bb4b797ed7636b4117d2d6972f7a7f207c44d7937d16c7e5bc13e96cd72f57"
+  },
+  {
+   "id": "E09_9001",
+   "deck": "784cd37b48469080a632935a01da41e1feacad8311da20b676683e623a14a29a",
+   "json": "e3bf003d0468479dd40f115da018c3e7fe1e5570a6f990423f2d3f1d760c1256",
+   "params": {
+    "impact_x": -9.772562,
+    "case_thickness": 1.495195,
+    "module_gap": 0.309008,
+    "velocity": 8.233385,
+    "friction": 0.144901
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "68298e0b8d6add82ca15c239c9b8cdfe6ac8d4a105a8a869ea87287a8901f53e"
+  },
+  {
+   "id": "E10_9001",
+   "deck": "41101d4970258184877d1044f4a6a2e7e55e22f40156918ddcf19bd88f74203b",
+   "json": "9b6f08e8136f06acefea663eefe2c8e1517f0b13b6863e02b74ef9ab5069ec08",
+   "params": {
+    "bumper_thickness": 1.618861,
+    "box_thickness": 1.23685,
+    "cross_thickness": 2.034928,
+    "rail_thickness": 1.842981,
+    "dash_thickness": 1.983481,
+    "velocity": 12.174447,
+    "mass": 162.217761,
+    "friction": 0.254081
+   },
+   "code": "ff65c21f7919d55e7554b5ded72468a7c8adc57d",
+   "config_sha256": "7bd4fd7d88068d504fdc6e97018196ce9052a6645ee5358eba5793c5e2ea509a"
+  }
+ ]
+}
