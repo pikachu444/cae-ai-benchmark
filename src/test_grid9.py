@@ -68,3 +68,41 @@ class Grid(unittest.TestCase):
             self.assertTrue(all(x.isfinite().all() and x.abs().max() > 0 for x in grad))
             cat = fix_fig_axes(GridFeatureToPointInterp(high, low, True))
             self.assertEqual(cat(field, pts).features.shape, (b, n, c + 2))
+
+    def test_upstream_point_axis_and_rank(self):
+        """Observe 2.3.0 before its own feature rank check, with no changes to sample values."""
+        from unittest.mock import patch
+        import torch.nn.functional as functional
+
+        low, high = (-2.0, 1.0, -5.0), (7.0, 4.0, 9.0)
+        vertices = grid_init(high, low, (3, 4, 5))[None]
+        queries = torch.tensor([[[1.0, 2.0, 3.0], [0.0, 3.0, -4.0], [4.0, 1.0, 5.0]]])
+        points = PointFeatures(queries, torch.ones(1, 3, 1))
+        original = fix_fig_axes(
+            GridFeatureToPointInterp(high, low, False), upstream_axis=True
+        )
+        samples = []
+        sample = functional.grid_sample
+
+        def observe(*args, **kwargs):
+            result = sample(*args, **kwargs)
+            samples.append(result[:, :, 0, 0, :].transpose(1, 2))
+            return result
+
+        field = GridFeatures(vertices, vertices.clone())
+        with patch.object(functional, "grid_sample", side_effect=observe):
+            with self.assertRaisesRegex(
+                ValueError, "Expected 3D features tensor, got 2D"
+            ):
+                original(field, points)
+        lower = torch.tensor(low)
+        extent = torch.tensor(high) - lower
+        expected_swapped = lower + ((queries - lower) / extent).flip(-1) * extent
+        self.assertEqual(len(samples), 1)
+        torch.testing.assert_close(
+            samples[0], expected_swapped, atol=2.0e-6, rtol=2.0e-6
+        )
+        self.assertGreater((samples[0] - queries).abs().max().item(), 1.0)
+        fixed = fix_fig_axes(GridFeatureToPointInterp(high, low, False))
+        value = fixed(GridFeatures(vertices, vertices.clone()), points).features
+        torch.testing.assert_close(value, queries, atol=2.0e-6, rtol=2.0e-6)
