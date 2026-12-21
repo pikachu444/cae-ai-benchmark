@@ -9,7 +9,7 @@ p=v/'unseen'/k;deck=p/(k+'.k');meta=get(p/(k+'.json'));ex=P('C:/SourceCodes/.too
 for name,h in config['fe'].items():assert sha((ex if name.endswith('.exe')else s)/name)==h
 assert sha(deck)==a['deck'] and sha(p/(k+'.json'))==a['json']
 if not(p/'request.json').exists():
- assert psutil.virtual_memory().available>2.2*2**30 and shutil.disk_usage(v).free>22*2**30
+ assert psutil.virtual_memory().available>1.35*2**30 and shutil.disk_usage(v).free>22*2**30
  assert not [q for q in psutil.process_iter() if q.name().lower().startswith(('engine_win64','starter_win64'))]
  request=dict(oracle=stamp,case=a,version=config['fe'],threads=2,git=subprocess.check_output(['git','-C',str(d),'rev-parse','HEAD']).decode().strip())
  with (p/'request.json').open('x')as f:json.dump(request,f)
@@ -47,9 +47,17 @@ if __name__=='__main__':
   print(now(),'prepare',k,flush=True)
   files={k+t:p/(k+t)for t in ['.json','.k']}
   assert sha(files[k+'.k'])==a['deck']
+  while True:
+   room=json.loads(pc('''import psutil
+print(json.dumps([psutil.virtual_memory().available/2**30,shutil.disk_usage(v).free/2**30,any(q.name().lower().startswith(('engine_win64','starter_win64'))for q in psutil.process_iter())]))'''))
+   if room[0]>1.55 and room[1]>22 and not room[2]:break
+   (V/'out/status03b.md').write_text(f"- PC 해석 시작 대기 {k}. 가용 메모리 {room[0]:.2f} GiB, 여유 디스크 {room[1]:.1f} GiB, 다른 솔버 사용 {room[2]}.")
+   print(now(),'waiting',k,room,flush=True);time.sleep(90)
   deliver('unseen/'+k,files)
+  (V/'out/status03b.md').write_text(f"- PC 해석 배정 {k}. 결과 파일을 받은 뒤 완료로 셉니다.")
+  if not(p/'queue_v2/run.json').exists():record(p/'queue_v2',dict(cfg,ram=1.55))
   try:
-   q=json.loads(pc('stamp='+repr(rd(p/'run.json'))+'\na='+repr(a)+'\nk=a["id"]\nconfig='+repr(lock['settings'])+'\n'+worker,14400).splitlines()[-1])
+   q=json.loads(pc('stamp='+repr(rd(p/'queue_v2/run.json'))+'\na='+repr(a)+'\nk=a["id"]\nconfig='+repr(lock['settings'])+'\n'+worker,14400).splitlines()[-1])
    if q['accepted']:
     fname=p/'reference.tar';pull(fname,'unseen/'+k+'/reference.tar',q['sha'])
     with tarfile.open(fname)as tar:tar.extractall(p/'reference',filter='data')
