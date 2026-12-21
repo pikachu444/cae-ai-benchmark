@@ -3,7 +3,7 @@
 import sys
 from context import V, sha, commit, now, dump, rd, table
 
-sys.path.append(str(V / "tools/review15"))
+sys.path.insert(0,str(V / "tools/review15"))
 from score import metric, topology
 from inputs import digest
 from dynamic10 import load_case
