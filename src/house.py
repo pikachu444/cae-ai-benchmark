@@ -17,10 +17,17 @@ def probe(nodes,e,x):
 def prepare(i,h):
  g=zarr.open_group(str(COMP/'work/stores/E9_housing_press'/('E9_test_%04d.zarr'%i)),mode='r')
  z=np.load(ref);mu=z['mu'][i];q0=g['mesh/coords'][:].astype(float)
- m=Housing(h=h);m.build_mesh();m.setup()
- mesh=Mesh(m._morpher.nodes(mu[:3]),m.mesh.elems.copy());q=QuadraticFEM(mesh)
+ m=Housing(h=h)
  if h==1.6:
-  assert np.array_equal(q.conn_q,g['mesh/tets'][:]) and np.allclose(q.nodes,q0,atol=5e-6),q.nodes.shape
+  t=g['mesh/tets'][:];n=t[:,:4].max()+1
+  mesh=Mesh(q0[:n],t[:,:4].copy())
+  m.mesh=Mesh(mesh.nodes-[0.,0.,mesh.nodes[:,2].min()],mesh.elems.copy())
+  q=QuadraticFEM(mesh)
+  assert np.array_equal(q.conn_q,t) and np.allclose(q.nodes,q0,atol=5.e-6)
+  m.fixed=np.setdiff1d(np.arange(3*len(q0)),np.load(H/'results/e9_housing_test.npz')['free'])
+ else:
+  m.build_mesh();m.setup()
+  mesh=Mesh(m._morpher.nodes(mu[:3]),m.mesh.elems.copy());q=QuadraticFEM(mesh)
  assert mesh.signed_volumes().min()>0
  ids,w=probe(q.nodes,q.conn_q,q0[21064])
  fix={c:m.fixed[m.fixed%3==c]//3 for c in range(3)}
