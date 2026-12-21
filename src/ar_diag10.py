@@ -22,7 +22,22 @@ def compare(truth, pred):
 
 @torch.inference_mode()
 def diagnose(tag):
-    if tag == "baseline":
+    main = tag.startswith("p1_dynamic-")
+    if main:
+        from roster10 import R as parent, slug
+        from dynamic10 import Dynamic
+
+        ex = tag.split("-")[-2]
+        assert (
+            ex in ("E03", "E07", "E10")
+            and tag == f"p1_dynamic-meshgraphnet_ar-{ex}-s41"
+        )
+        root = parent / slug("front" if ex == "E10" else "bend")
+        assert rd(root / "verified.json")["sha"] == sha(root / "validation.csv")
+        path = root / "received" / (tag + ".pt")
+        receipt = path.with_suffix(".json")
+        assert sha(path) == rd(receipt)["checkpoint_sha256"]
+    elif tag == "baseline":
         root = R / "cae-p1-search-shared-v9"
         path = root / "received/gpu0/last.pt"
         receipt = R / "carry/meshgraphnet_ar-E10-2.json"
@@ -36,7 +51,7 @@ def diagnose(tag):
     assert (
         job == original["spec"]
         and job["model"] == "meshgraphnet_ar"
-        and state["updates"] == 800
+        and state["updates"] == (8000 if main else 800)
     )
     assert (
         state["config_sha256"]
@@ -56,7 +71,7 @@ def diagnose(tag):
             updates=0,
         ),
     )
-    t = Trial(R / "prepared", job, "cpu")
+    t = (Dynamic if main else Trial)(R / "prepared", job, "cpu")
     t.model.load_state_dict(state["state"], strict=True)
     t.model.eval()
     per_case = []
@@ -142,4 +157,11 @@ def diagnose(tag):
 
 if __name__ == "__main__":
     for key in sys.argv[1:]:
+        if key.endswith("-w1-0"):
+            folder = OUT.parent / "cae-p1-expand-v10"
+            lr = rd(folder / "verified.json")["selected"]["meshgraphnet_ar"]["rate"]
+            extra = key.replace("-w1-", "-w2-")
+            evidence = folder / "received" / (extra + ".json")
+            if evidence.exists() and rd(evidence)["spec"]["rate"] == lr:
+                key = extra
         diagnose(key)
