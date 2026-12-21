@@ -54,6 +54,36 @@ def check():
         np.testing.assert_allclose(
             [float(s[key]) for s in report], values, rtol=1e-10, atol=1e-10
         )
+    # A posteriori diagnosis only. Neither projection nor labels enter the interpolator.
+    k = int(np.argmax(rel))
+    with np.load(folder / "model.npz", allow_pickle=False) as model:
+        basis = model["basis"]
+        assert len(basis) == metrics["rank"]
+        np.testing.assert_allclose(basis @ basis.T, np.eye(len(basis)), atol=1e-10)
+        truth = target[k]
+        prediction = truth + delta[k]
+        projected = (truth @ basis.T) @ basis
+        residual = projected - truth
+        interpolation = prediction - projected
+        np.testing.assert_allclose(
+            delta[k] @ delta[k],
+            residual @ residual + interpolation @ interpolation,
+            rtol=1e-10,
+        )
+        scale = 100 / np.linalg.norm(truth)
+        print(
+            "median relative L2 %",
+            np.median(rel),
+            "max case",
+            split["test"][k],
+            "POD projection %",
+            np.linalg.norm(residual) * scale,
+            "coefficient interpolation %",
+            np.linalg.norm(interpolation) * scale,
+            "probe z mm (truth, prediction)",
+            truth[z],
+            prediction[z],
+        )
     draws = np.random.default_rng(7842).integers(40, size=(5000, 40))
     for key, values in (("rel_pct", rel), ("mae_um", abs(err))):
         low, high = np.percentile(np.mean(values[draws], axis=1), [2.5, 97.5])
