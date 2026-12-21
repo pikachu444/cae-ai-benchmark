@@ -291,11 +291,21 @@ def run(existing=False):
             and plan["encoding"] == "utf8"
             and (ROOT / "failure_before_update.json").exists()
         )
+    execute(msg, digest)
+
+
+def execute(msg, digest):
+    plan = msg["plan"]
     records = []
     for i, spec in enumerate(plan["jobs"]):
         state = heartbeat(plan["run_id"])
-        if state["available"] < 3 * 2**30:
-            raise InterruptedError("RAM below 3 GiB, no assignment")
+        # The first CUDA/torch import consumed ~0.70 GiB before even creating a model.
+        while state["available"] < (3.0 + 0.70) * 2**30:
+            note = f"- 노트북 E8 다음 배정 보류. 여유 RAM {state['available'] / 2**30:.2f} GiB. 실행 중 하한 3 GiB, 초기화 관측 비용 0.70 GiB."
+            print(now(), note, flush=True)
+            (V / "out/status00-!0015pc.md").write_text(note)
+            time.sleep(40)
+            state = heartbeat(plan["run_id"])
         print(now(), spec["id"], "dispatch", flush=True)
         with ThreadPoolExecutor(max_workers=1) as executor:
             future = executor.submit(start, i, digest)
@@ -309,6 +319,14 @@ def run(existing=False):
                 try:
                     tick = heartbeat(plan["run_id"])
                     print(now(), tick, flush=True)
+                    current = tick["tick"]
+                    if current and current["id"] == spec["id"]:
+                        path = V / "out/status00-!0015pc.md"
+                        if current["step"] // 400 != getattr(execute, "last", None):
+                            execute.last = current["step"] // 400
+                            path.write_text(
+                                f"- 노트북 E8 전용 6건 중 회수 검산 {len(records)}건. {current['id']} {current['step']}/8000회, 여유 RAM {tick['available'] / 2**30:.2f} GiB. 갱신 {now()}."
+                            )
                 except Exception as error:
                     print(
                         now(), "lease not refreshed", type(error).__name__, flush=True
@@ -338,11 +356,42 @@ def run(existing=False):
     )
     done.rename(BATCH)
     SAVED.rename(GATE / "confirmed.json")
+    (V / "out/status00-!0015pc.md").write_text(
+        "- 노트북 E8 6건 회수·검산 완료. 독립 시험 전."
+    )
 
 
 if __name__ == "__main__":
     assert __debug__
-    if sys.argv[1:] == ["stage"]:
+    if sys.argv[1:] == ["pending"]:
+        ROOT = ROOT / "utf8"
+        REMOTE = REMOTE + "_UTF8"
+        INTRO = f"p=v/{REMOTE!r}\n"
+        reason = rd(ROOT / "utf8_issue.json")["reason"]
+        assert reason == "RAM below 3 GiB, no assignment" and allowed()
+        h = sha(ROOT / "manifest.json")
+        assert (
+            rd(ROOT / "app_ready.json")["manifest"]
+            == h
+            == rd(ROOT / "once.json")["manifest"]
+        )
+        assert (
+            pc(INTRO + "print(not any(p.glob('*.once')) and not (p/'STOP').exists())")
+            == "True"
+        )
+        with (ROOT / "pending_controller.json").open("x") as f:
+            json.dump(
+                dict(at=now(), controller=commit(), code=sha(__file__), manifest=h), f
+            )
+        try:
+            execute(rd(ROOT / "manifest.json"), h)
+        except BaseException as exc:
+            dump(ROOT / "pending_issue.json", dict(at=now(), reason=str(exc)[:300]))
+            (V / "out/status00-!0015pc.md").write_text(
+                "- 노트북 E8 자동 배정 중지. 15차 PC 실행 기록 점검 필요."
+            )
+            raise
+    elif sys.argv[1:] == ["stage"]:
         stage()
     elif sys.argv[1:] == ["run"]:
         try:
