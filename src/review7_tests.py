@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from model_deps import root as model_root
 from context import V, sha, record, dump, now, commit
 
 
@@ -17,7 +18,7 @@ def main():
         "test_budget7": 4,
     }
     config = dict(
-        settings=sha(V / "conf/armadillo.json"),
+        settings=sha(model_root("crashtral") / "armadillo.json"),
         policy=sha(V / "conf/decision_v7.json"),
         solver=sha(V / "out/review6/contact/lock.json"),
         data=sha(V / "out/review6/input/run.json"),

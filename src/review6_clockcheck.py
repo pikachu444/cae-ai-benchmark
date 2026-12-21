@@ -4,10 +4,10 @@ Smoke test for checkpoint inference, with no comparisons or feedback to training
 
 import torch
 from context import V, record, sha, rd, dump
-from armadillo.trial import validate
-from armadillo.adapter import deformable_route
-from armadillo.model import Armadillo
-from armadillo.fields import regular_frames
+from crashtral.armadillo.trial import validate
+from crashtral.armadillo.adapter import deformable_route
+from crashtral_adapter import Armadillo
+from crashtral.armadillo.fields import regular_frames
 from review6_data import ROOT, restore, route_path
 
 

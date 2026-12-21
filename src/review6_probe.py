@@ -8,13 +8,13 @@ from statistics import mean
 import torch
 from context import V, sha, rd, record, dump, table, now
 from review6_data import ROOT, CACHE, restore, route_path
-from armadillo.config import load, DEFAULT
-from armadillo.adapter import deformable_route
-from armadillo.fields import augment, regular_frames, body
-from armadillo.objective import losses
-from armadillo.model import Armadillo
-from armadillo.optim import make_optim
-from armadillo.trial import queries, step_batch, validate
+from crashtral.armadillo.config import load, DEFAULT
+from crashtral.armadillo.adapter import deformable_route
+from crashtral.armadillo.fields import augment, regular_frames, body
+from crashtral.armadillo.objective import losses
+from crashtral_adapter import Armadillo
+from crashtral.armadillo.optim import make_optim
+from crashtral.armadillo.trial import queries, step_batch, validate
 
 OUTPUT = ROOT / "paired"
 STATUS = V / "out/status40.md"

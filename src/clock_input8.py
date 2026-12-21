@@ -2,8 +2,8 @@
 
 from context import V, record, sha, rd, dump
 from crashbench.data import CrashDataset
-from armadillo.fields import regular_frames
-from armadillo.config import load
+from crashtral.armadillo.fields import regular_frames
+from crashtral.armadillo.config import load
 from nemo8.reference import standard, statistics, mesh_edges, nodal, relative
 import torch
 

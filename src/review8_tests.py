@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from model_deps import root as model_root
 from context import V, sha, record, dump, now, commit
 
 
@@ -20,7 +21,7 @@ def main():
         "test_td8": 5,
     }
     config = dict(
-        settings=sha(V / "conf/armadillo.json"),
+        settings=sha(model_root("crashtral") / "armadillo.json"),
         policy=sha(V / "conf/decision_v7.json"),
         protocol=sha(V / "conf/decision_v8.json"),
         nemo=sha(V / "conf/nemo8.json"),

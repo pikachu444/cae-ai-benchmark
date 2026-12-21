@@ -1,0 +1,2 @@
+crashtral @ git+https://github.com/pikachu444/crashtral.git@83d30785716a18f0875ffaad23ecc42fa66f7a33
+hidenn-ai @ git+https://github.com/pikachu444/hidenn-ai.git@647514fcf8eaa0b574abe5b81cc686b8bd0f41f1

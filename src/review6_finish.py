@@ -5,6 +5,7 @@ No polling loop, no training, submission, restart or test-split access.
 import os
 import sys
 import select
+from model_deps import root as model_root
 from context import V, P, sha, rd, record, table, dump, now
 
 ROOT = V / "out/review6"
@@ -46,7 +47,7 @@ def main(pid):
     descriptor = os.pidfd_open(pid)
     if b"src/review6_probe.py" not in P(f"/proc/{pid}/cmdline").read_bytes().split(b"\x00"):
         raise ValueError("unexpected process")
-    sources = [V / "src/review6_verify.py", *sorted((V / "src/armadillo").glob("*.py"))]
+    sources = [V / "src/review6_verify.py", *sorted((model_root("crashtral") / "armadillo").glob("*.py"))]
     expected = {file.name: sha(file) for file in sources}
     cfg = rd(PAIRED / "run.json")["config"]["resolved"]
     manifest = dict(paired=sha(PAIRED / "run.json"), pid=pid, bootstrap=10000, seed=41, sources=expected)

@@ -1,24 +1,13 @@
 from context import *
 from hidennbench.impact_data import parse_deck
-import common_impact as one, common_assembly as multi
+from hidennbench import common_impact as one, common_assembly as multi
+from hidennbench.solvers.resume import validate_resume
 import numpy as np, zarr, traceback
 
 root = V / "out/unseen"
-from contact_build import DEST, SRC, ORIGINAL, UPSTREAM
+from contact_build import DEST, ORIGINAL, solver_files
 
 lib = DEST / "v6.so"
-
-
-def validate_resume(folder, expected):
-    if not folder.exists():
-        return False
-    if not (folder / "result.json").exists() or not (folder / "run.json").exists():
-        raise RuntimeError("incomplete prior evaluation")
-    if rd(folder / "run.json")["config"] != expected:
-        raise RuntimeError("solver, source, time step or input changed")
-    if sha(folder / "u.npz") != rd(folder / "result.json")["output_sha"]:
-        raise RuntimeError("result hash mismatch")
-    return True
 
 
 def evaluate(q):
@@ -39,15 +28,7 @@ def evaluate(q):
         return
     assert sha(lib) == lock["lib"] and sha(p / "reference.tar") == receipt["sha"]
     assert sha(p / (k + ".k")) == q["deck"] and sha(p / (k + ".json")) == q["json"]
-    for f in [
-        P(__file__),
-        SRC / "impact_assembly.cpp",
-        UPSTREAM / "impact_shell.cpp",
-        P(one.__file__),
-        P(multi.__file__),
-        H / "src/hidennbench/impact_data.py",
-        H / "src/hidennbench/shell_patch.py",
-    ]:
+    for f in solver_files():
         assert sha(f) == lock["settings"]["solver_src"][f.name]
     step = lock["settings"]["step_ms"]
     identity = dict(

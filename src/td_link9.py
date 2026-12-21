@@ -1,8 +1,9 @@
 """Use the product material mesh, CalculiX C3D10 ordering and only training designs. No model ranking."""
 
 import torch, numpy as np, zarr, time
+from hidennbench.tdgen import product
 from context import COMP, V, REP, H, rd, dump, record, sha, commit
-from td_product9 import Elastic, deck_pressure, VectorTD
+from hidennbench.tdgen.product import Elastic, deck_pressure, VectorTD
 from hidennbench.products.chip_package import ChipPackage
 
 D = torch.float64
@@ -212,7 +213,7 @@ if __name__ == "__main__":
             refresh=3,
             split="train",
             commercial=False,
-            source=sha(V / "src/td_product9.py"),
+            source=sha(product.__file__),
             index={e: rd(REP / (e + ".json"))["index_sha256"] for e in ["E8", "E9"]},
         ),
     )

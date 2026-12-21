@@ -6,8 +6,8 @@ import sys
 import numpy as np
 import torch
 from context import V, sha, rd, rows
-from armadillo.model import Armadillo
-from armadillo.optim import make_optim
+from crashtral_adapter import Armadillo
+from crashtral.armadillo.optim import make_optim
 
 ROOT = V / "out/review6"
 PAIRED = ROOT / "paired"

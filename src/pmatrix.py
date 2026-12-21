@@ -1,7 +1,7 @@
 from context import *
 import numpy as np,zarr,traceback,resource
 from hidennbench.products import common_chidenn as ch
-from common_static import TAGS
+from static_cases import TAGS
 original=ch.CHiDeNN
 def Instrumented(*args,**kw):
   self=original(*args,**kw)

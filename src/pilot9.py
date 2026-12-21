@@ -5,11 +5,11 @@ import random, math, statistics, time
 from crashbench.data.schema import Mesh, Sample
 from nemo8.reference import standard, physical, relative, loss
 from ar9 import network, pair
-from armadillo.config import load
-from armadillo.fields import augment, Norm
-from armadillo.model import Armadillo
-from armadillo.optim import make_optim
-from armadillo.trial import step_batch
+from crashtral.armadillo.config import load
+from crashtral.armadillo.fields import augment, Norm
+from crashtral_adapter import Armadillo
+from crashtral.armadillo.optim import make_optim
+from crashtral.armadillo.trial import step_batch
 
 
 def move(x, device):

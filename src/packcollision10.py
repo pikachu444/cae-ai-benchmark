@@ -3,6 +3,7 @@
 import io, sys
 import numpy as np
 import torch
+from model_deps import root as model_root
 from context import V, sha, rd, rows, commit, dump, record, now
 from pack10 import (
     geometry,
@@ -123,7 +124,7 @@ def build(ex, only):
         keys=ids,
         processor=sha(__file__),
         policy=sha(V / "conf/decision_v10.json"),
-        armadillo=sha(V / "conf/armadillo.json"),
+        armadillo=sha(model_root("crashtral") / "armadillo.json"),
         phase2=commit(B),
     )
     if not (cache / "run.json").exists():

@@ -2,7 +2,7 @@ import csv,json,datetime as dt,os,hashlib,subprocess,sys,platform,time
 from pathlib import Path as P
 V=P(__file__).resolve().parents[1]
 C=P.home()/'projects/crashtral'
-H=C.parent/'hidenn-study'
+H=P(os.getenv('HIDENN_DATA',C.parent/'hidenn-study'))
 COMP=C/'comparison'
 REP=COMP/'reports'
 def now():return dt.datetime.now(dt.timezone.utc).isoformat()
@@ -20,8 +20,10 @@ def table(p,r):
  os.replace(t,p)
 def commit(d=V):return subprocess.check_output(['git','-C',str(d),'rev-parse','HEAD'],text=True).strip()
 def record(p,cfg):
+ from model_deps import revisions
+ models=revisions()
  p=P(p);p.mkdir(exist_ok=True,parents=True)
- args=dict(config=cfg,code=commit(),source=sha(sys.argv[0]),base=commit(C/'crashbench'),hidenn=commit(H),start=now(),python=platform.python_version(),platform=platform.platform())
+ args=dict(config=cfg,code=commit(),source=sha(sys.argv[0]),base=commit(C/'crashbench'),hidenn=models["hidenn-ai"],crashtral=models["crashtral"],start=now(),python=platform.python_version(),platform=platform.platform())
  args['config_sha256']=hashlib.sha256(json.dumps(cfg,sort_keys=True,default=str).encode()).hexdigest()
  with (p/'run.json').open('x')as f:json.dump(args,f,default=str,indent=2)
  return args

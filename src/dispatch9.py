@@ -64,10 +64,10 @@ def bundle():
         )
         for pkg in ("crashbench", "crashbench/data"):
             z.writestr("src/" + pkg + "/__init__.py", "")
-        for path in sorted((V / "src/armadillo").glob("*.py")):
-            z.write(path, str(path.relative_to(V)))
+        from model_deps import add_crashtral
+
+        add_crashtral(z)
         for name in (
-            "conf/armadillo.json",
             "src/plan9.py",
             "src/heartbeat9.py",
             "src/protocol7.py",

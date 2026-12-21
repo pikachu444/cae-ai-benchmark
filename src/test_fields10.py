@@ -5,12 +5,12 @@ import numpy as np
 import torch
 from packsolid10 import collapse, ORDER
 from solid10 import lift, adj, solid_config
-from armadillo.fields import Norm
-from armadillo.objective import losses
-from armadillo.adapter import conditioning
+from crashtral.armadillo.fields import Norm
+from crashtral.armadillo.objective import losses
+from crashtral.armadillo.adapter import conditioning
 from crashbench.data.schema import Mesh, Sample
-from armadillo.config import load
-from armadillo.adapter import prepare, deformable_route
+from crashtral.armadillo.config import load
+from crashtral.armadillo.adapter import prepare, deformable_route
 
 
 class Fields10(unittest.TestCase):

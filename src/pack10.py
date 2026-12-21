@@ -1,14 +1,15 @@
 """Read only phase-one train and validation. Derive clamps from exact source assembly IDs."""
 
+from model_deps import root as model_root
 from context import V, rd, sha, record, dump, now
 from ar9 import pair
 from crashbench.sims.examples import EXAMPLES
 from context import rows
 import json, sys
 from crashbench.data import CrashDataset
-from armadillo.fields import Norm, regular_frames
-from armadillo.config import load
-from armadillo.adapter import prepare, deformable_route
+from crashtral.armadillo.fields import Norm, regular_frames
+from crashtral.armadillo.config import load
+from crashtral.armadillo.adapter import prepare, deformable_route
 from nemo8.reference import mesh_edges, nodal, relative, standard, preset
 from nemo8.autoregressive import operators, targets
 import torch, time, io, zipfile
@@ -221,7 +222,7 @@ def preprocess(ex):
 
 if __name__ == "__main__":
     cfg = dict(
-        settings=sha(V / "conf/armadillo.json"),
+        settings=sha(model_root("crashtral") / "armadillo.json"),
         nemo=sha(V / "conf/nemo8.json"),
         split=sha(RAW / "index.csv"),
         policy=sha(V / "conf/decision_v10.json"),

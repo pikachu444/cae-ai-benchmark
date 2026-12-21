@@ -2,12 +2,12 @@
 
 import random, torch
 from crashbench.data.schema import Mesh, Sample
-from armadillo.adapter import prepare, deformable_route
-from armadillo.config import load
-from armadillo.fields import Norm, augment
-from armadillo.model import Armadillo
-from armadillo.optim import make_optim
-from armadillo.trial import step_batch
+from crashtral.armadillo.adapter import prepare, deformable_route
+from crashtral.armadillo.config import load
+from crashtral.armadillo.fields import Norm, augment
+from crashtral_adapter import Armadillo
+from crashtral.armadillo.optim import make_optim
+from crashtral.armadillo.trial import step_batch
 
 
 def create(name, example, root, device):

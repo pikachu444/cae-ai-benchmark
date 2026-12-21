@@ -1,6 +1,7 @@
 """Diagnose residuals of the printed E9 solutions on two training meshes. No new solver runs."""
 
 import torch
+from hidennbench.tdgen import product
 from context import V, REP, COMP, rd, dump, record, commit, sha
 from td_link9 import actual, mechanics, probe
 
@@ -18,7 +19,7 @@ def diagnostic():
             deck=True,
             seed=41,
             precision_digits=7,
-            td=sha(V / "src/td_product9.py"),
+            td=sha(product.__file__),
             mapping=sha(V / "src/td_link9.py"),
             distribution="uniform in half last printed digit",
             draws=5,

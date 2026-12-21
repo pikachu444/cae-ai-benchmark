@@ -2,8 +2,8 @@
 
 from context import V, record, sha, dump, rd
 from crashbench.data import CrashDataset
-from armadillo.fields import regular_frames
-from armadillo.config import load
+from crashtral.armadillo.fields import regular_frames
+from crashtral.armadillo.config import load
 import torch
 
 target = V / "out/review8/input"

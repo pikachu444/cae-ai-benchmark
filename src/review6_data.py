@@ -2,9 +2,9 @@
 
 from context import V, record, dump, sha, rd
 from validation_routes import dataset
-from armadillo.adapter import prepare
-from armadillo.fields import Norm, regular_frames
-from armadillo.config import load, DEFAULT
+from crashtral.armadillo.adapter import prepare
+from crashtral.armadillo.fields import Norm, regular_frames
+from crashtral.armadillo.config import load, DEFAULT
 import torch
 
 ROOT = V / "out/review6"

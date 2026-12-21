@@ -3,11 +3,11 @@
 import torch
 from context import V, record, rd, sha, rows, dump
 from review6_data import ROOT
-from armadillo.config import load, DEFAULT
-from armadillo.objective import losses
-from armadillo.fields import regular_frames
+from crashtral.armadillo.config import load, DEFAULT
+from crashtral.armadillo.objective import losses
+from crashtral.armadillo.fields import regular_frames
 from review6_data import restore, route_path
-from armadillo.model import Armadillo
+from crashtral_adapter import Armadillo
 
 OUTPUT = ROOT / "paired"
 

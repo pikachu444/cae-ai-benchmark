@@ -23,9 +23,9 @@ def build(group):
         for pkg in ("crashbench", "crashbench/data"):
             z.writestr("src/" + pkg + "/__init__.py", "")
         if group == "lite":
-            z.write(V / "conf/armadillo.json", "conf/armadillo.json")
-            for f in sorted((V / "src/armadillo").glob("*.py")):
-                z.write(f, "src/armadillo/" + f.name)
+            from model_deps import add_crashtral
+
+            add_crashtral(z)
             z.write(V / "src/lite8.py", "src/factory8.py")
         elif group == "physics":
             from physics_bundle8 import add_physics

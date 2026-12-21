@@ -1,6 +1,7 @@
 """Single owner. The laptop only profiles temporary GPU updates. No production launcher or GPU queue."""
 
 from pc_link import pc, deliver
+from model_deps import root as model_root
 from context import V, COMP, sha, record, rd, commit, dump, subprocess, json
 import sys
 
@@ -19,29 +20,13 @@ models = [
 
 def stage(tag, names):
     out = root / tag
-    payload = out / "delivery"
-    payload.mkdir(parents=True)
-    for src in (V / "src/armadillo").glob("*.py"):
-        code = src.read_text()
-        # Precomputed geometry and no mixed-solid query in this laptop test.
-        if src.name == "adapter.py":
-            code = code.replace("from .geometry import routing", "").replace(
-                "    route = routing(mesh, config)",
-                "    from .geometry import routing\n    route = routing(mesh, config)",
-            )
-        if src.name == "mixed.py":
-            code = code.replace("from scipy.sparse import csr_matrix", "").replace(
-                "    graph = csr_matrix",
-                "    from scipy.sparse import csr_matrix\n    graph = csr_matrix",
-            )
-        compile(code, src.name, "exec")
-        (payload / src.name).write_text(code)
-    paths = {"armadillo/" + p.name: p for p in payload.glob("*.py")}
+    from model_deps import crashtral_files
+
+    paths = crashtral_files()
     paths.update(
         {
             p.name: p
             for p in [
-                V / "conf/armadillo.json",
                 V / "src/timing7_gpu.py",
                 V / "src/l2_core.py",
                 V / "src/fit_l2.py",
@@ -71,7 +56,7 @@ def stage(tag, names):
         min_ram_gib=2,
         guard_gib=2.16,
         deadline_s=420,
-        armadillo=sha(V / "conf/armadillo.json"),
+        armadillo=sha(model_root("crashtral") / "armadillo.json"),
         timing_input=sha(inputs / "run.json"),
     )
     record(out, spec)

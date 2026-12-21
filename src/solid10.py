@@ -4,12 +4,12 @@ No stresses, plasticity, auxiliary time samples, rigid tools or invented solver 
 
 import math, random
 import torch
-from armadillo.config import load
-from armadillo.mixed import MixedMesh
-from armadillo.fields import Norm
-from armadillo.objective import losses
-from armadillo.model import Armadillo
-from armadillo.optim import make_optim, update
+from crashtral.armadillo.config import load
+from crashtral_adapter import mesh_record
+from crashtral.armadillo.fields import Norm
+from crashtral.armadillo.objective import losses
+from crashtral_adapter import Armadillo
+from crashtral.armadillo.optim import make_optim, update
 from crashbench.data.schema import Sample
 from nemo8.reference import standard, relative, loss
 from dynamic10 import move
@@ -100,7 +100,7 @@ class Static:
         u = raw["u"].to(self.device)
         ids = raw["lift"].to(self.device)
         if self.lite:
-            mesh = MixedMesh(**move(raw["mesh"], self.device))
+            mesh = mesh_record(move(raw["mesh"], self.device))
             sample = Sample(
                 mesh,
                 design,

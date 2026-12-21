@@ -68,11 +68,11 @@ def run():
     module = types.ModuleType("crashbench.data.zarr_io")
     module.open_run = lambda path: zarr.open_group(str(path), mode="r")
     sys.modules[module.__name__] = module
-    from armadillo.config import load
-    from armadillo.fields import Norm, augment
-    from armadillo.model import Armadillo
-    from armadillo.optim import make_optim
-    from armadillo.trial import step_batch
+    from crashtral.armadillo.config import load
+    from crashtral.armadillo.fields import Norm, augment
+    from crashtral_adapter import Armadillo
+    from crashtral.armadillo.optim import make_optim
+    from crashtral.armadillo.trial import step_batch
 
     release_cold_pages("cuda")
     output(
@@ -87,7 +87,7 @@ def run():
     )
 
     def measure(name, example):
-        settings = load(name if name.startswith("lite-") else None, ROOT / "armadillo.json")
+        settings = load(name if name.startswith("lite-") else None)
         torch.manual_seed(41)
         rng = random.Random(41)
         saved = torch.load(ROOT / (example + ".pt"), map_location="cpu", weights_only=True)

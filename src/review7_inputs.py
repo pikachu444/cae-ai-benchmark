@@ -2,9 +2,9 @@
 
 from context import V, rows, table, record, sha, dump
 from crashbench.data import CrashDataset, FieldStats
-from armadillo.adapter import prepare, deformable_route
-from armadillo.config import load, DEFAULT
-from armadillo.fields import Norm
+from crashtral.armadillo.adapter import prepare, deformable_route
+from crashtral.armadillo.config import load, DEFAULT
+from crashtral.armadillo.fields import Norm
 import torch
 
 

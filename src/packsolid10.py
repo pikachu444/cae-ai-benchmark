@@ -1,9 +1,9 @@
 """Train/val only. Geometry-only C3D10 reduction, full field labels in original CalculiX order."""
 
 from context import V, REP, COMP, rd, rows, now, sha, record, dump, table
-from armadillo.mixed import MixedMesh
-from armadillo.geometry import routing
-from armadillo.adapter import deformable_route
+from crashtral.armadillo.mixed import MixedMesh
+from crashtral.armadillo.geometry import routing
+from crashtral.armadillo.adapter import deformable_route
 from solid10 import solid_config, adj, lift
 from grid9 import train_bounds
 from pack10 import Sums

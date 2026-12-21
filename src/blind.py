@@ -3,14 +3,14 @@ import traceback,numpy as np
 from crashbench.sims.examples import EXAMPLES
 from hidennbench.impact_data import parse_deck
 root=V/'out/unseen'
-sources=H/'src/hidennbench/solvers'
+from contact_build import solver_files
 def make():
  from pc_link import pc
  lock=root/'lock.json'
  toolchain=json.loads(pc("""ex=P('C:/SourceCodes/.tools/opencourant-20261011/win64/OpenCourant/exec')
 print(json.dumps({p.name:sha(p)for p in [ex/'engine_win64.exe',ex/'starter_win64.exe',s/'run_opencourant.ps1',s/'pilot.py',s/'qc.py',s/'to_zarr.py']}))"""))
  assert toolchain['engine_win64.exe']=='7530cba04c5e73fa93167496d5e11476318084c84fff9c6b0dfccc35267a81a9'
- files=[sources/'impact_assembly.cpp',sources/'impact_shell.cpp',H/'examples/common_impact.py',H/'examples/common_assembly.py',H/'src/hidennbench/impact_data.py',H/'src/hidennbench/shell_patch.py']
+ files=[f for f in solver_files() if f.name != "unseen_eval.py"]
  flags=['g++','-fPIC','-shared','-O3','-std=c++17']
  cfg=dict(fe=toolchain,solver_src={f.name:sha(f)for f in files},step_ms=.00013,compiler=flags,compiler_version=subprocess.check_output(['g++','--version'],text=True).splitlines()[0],metric='body all frames >0 RMSE mm and peak and timing',limits=rd(V/'out/qc/run.json')['config']['limits_lt'],generator='632aeea700505799b02a6df6f476af610f9900a3',seed=24122107)
  lib=root/'v2.so'

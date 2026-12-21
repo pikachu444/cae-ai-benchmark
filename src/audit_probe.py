@@ -1,11 +1,15 @@
 """Disposable paired CPU integration check. No checkpoints or dispatch. No test split support."""
 from validation_routes import *
-from armadillo.model import Armadillo
-from armadillo.fields import Norm,body,augment
-from armadillo.objective import WEIGHTS,losses
-from armadillo.optim import make_optim,update
+from crashtral_adapter import Armadillo
+from model_deps import root as model_root
+from crashtral.armadillo.fields import Norm,body,augment
+from crashtral.armadillo.config import load
+from crashtral.armadillo.objective import losses
+from crashtral.armadillo.optim import make_optim,update
 import random,gc
-cfg=rd('conf/protocol_v3.json')
+cfg=rd(V/'conf/protocol_v3.json')
+WEIGHTS=load()['loss']
+PRESETS={'S':'lite-5M','M':'lite-29M'}
 root=V/'out/armadillo_probe'
 def loadmap(mesh):
  return torch.load(dest/(mesh.key+'.pt'),map_location='cpu',weights_only=True)
@@ -20,7 +24,7 @@ def validate(m,ds,st):
   for last in (False,True):
    j=frame(ds,i,last);q=ds.sample(i,j);route=loadmap(q.mesh)
    p=m(q,st,route);y=q.targets['displacement'];z=st.physical(p,q.time)['displacement']
-   mask=body(q.mesh);sse+=float((z[mask]-y[mask]).double().square().sum());den+=float(y[mask].double().square().sum())
+   mask=body(q.mesh,st.config);sse+=float((z[mask]-y[mask]).double().square().sum());den+=float(y[mask].double().square().sum())
    ids.append(float(q.time));comp.append([float(f)for f in losses(q,p,st,route)[1].values()])
   res.append(dict(case=a.run_id,rel_pct=100*(sse/den)**.5,times=ids,terms=comp))
  return res
@@ -29,17 +33,18 @@ def check(e,size,mode):
  if (f/'result.json').exists():return rd(f/'result.json')
  torch.manual_seed(41);rng=random.Random(41);start=time.monotonic()
  ds=dataset(e,'train');val=dataset(e,'val');norm=V/f'out/armadillo_stats/{e}.json'
- d=rd(norm);st=Norm(**{k:torch.tensor(v)for k,v in d['norm'].items()})
+ settings=load(PRESETS[size])
+ d=rd(norm);st=Norm(config=settings,**{k:torch.tensor(v)for k,v in d['norm'].items()})
  assert set(d['train'])=={a.run_id for a in ds.runs} and not set(d['train'])&{a.run_id for a in val.runs}
- weights=WEIGHTS if mode=='five' else dict(WEIGHTS,edge=0.,res=0.)
- record(f,dict(ex=e,size=size,mode=mode,seed=41,designs=[a.run_id for a in ds.runs[:4]],stats=sha(norm),weights=weights,protocol=sha('conf/protocol_v3.json'),lr=.0003,optimizer_steps=2,batch=4,device='cpu',torch=torch.__version__,augmentation='mirror y p=.5, yaw ±2 deg',validation='mid and last regular time on all validation cases',route=sha(dest/'run.json')))
- m=Armadillo(size);opt=make_optim(m,.0003,cfg)
+ weights=WEIGHTS if mode=='five' else dict(WEIGHTS,edge=0.,residual=0.)
+ record(f,dict(ex=e,size=size,mode=mode,seed=41,designs=[a.run_id for a in ds.runs[:4]],stats=sha(norm),weights=weights,protocol=sha('conf/protocol_v3.json'),lr=.0003,optimizer_steps=2,batch=4,device='cpu',torch=torch.__version__,augmentation=settings['augment'],validation='mid and last regular time on all validation cases',route=sha(dest/'run.json')))
+ m=Armadillo(settings);opt=make_optim(m,settings)
  costs=[]
  for step in (1,2):
   m.train();avg=0.
   for i in range(4):
    q=ds.sample(i,frame(ds,i,(i+step)%2==0));route=loadmap(q.mesh)
-   t,rot=augment(q,rng,1);p=m(t,st,route,rot)
+   t,rot=augment(q,rng,e,settings);p=m(t,st,route,rot)
    v,terms=losses(t,p,st,route,rot,weights);(v/4).backward();avg+=float(v.detach())/4
   norm=update(m,opt,step,40000)
   costs.append(dict(step=step,cost=avg,grad=norm));print(now(),e,size,mode,step,norm,flush=True)
@@ -47,10 +52,11 @@ def check(e,size,mode):
  a=dict(ex=e,size=size,mode=mode,train=costs,val=len(val),rel_pct=float(np.mean([q['rel_pct']for q in res])),cases=res,seconds=time.monotonic()-start,params=sum(p.numel()for p in m.parameters()))
  dump(f/'result.json',a);print(now(),e,size,mode,a['rel_pct'],a['seconds'],flush=True);return a
 def smoke():
- assert rd(dest/'run.json')['config']['geometry']==sha(V/'src/armadillo/geometry.py')
- assert rd(V/'out/armadillo_stats/run.json')['config']['fields']==sha(V/'src/armadillo/fields.py')
+ assert rd(dest/'run.json')['config']['geometry']==sha(model_root('crashtral')/'armadillo/geometry.py')
+ assert rd(V/'out/armadillo_stats/run.json')['config']['fields']==sha(model_root('crashtral')/'armadillo/fields.py')
  assert rd(r/'ready.json')['index']==sha(r/'index.csv') and all(q['split'] in ('train','val')for q in rows(r/'index.csv'))
- assert cfg['hold'] is True and cfg['crashtral']['loss']==WEIGHTS
+ old_names={'disp':'displacement','res':'residual','vm':'von_mises','ps':'plastic_strain'}
+ assert cfg['hold'] is True and {old_names.get(k,k):v for k,v in cfg['crashtral']['loss'].items()}==WEIGHTS
  assert not torch.cuda.is_available()
  if not root.exists():record(root,dict(selection='no main training, no checkpoints',git=commit(),frames_per_val=2,arms=['three','five'],split=sha(r/'index.csv')))
  comparisons=[]
