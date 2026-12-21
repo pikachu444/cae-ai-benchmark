@@ -26,7 +26,7 @@ print(json.dumps({p.name:sha(p)for p in [ex/'engine_win64.exe',ex/'starter_win64
    k=e+'_%04d'%(9001+i)
    params={n:round(float(rng.uniform(.85*lo+.15*hi,.15*lo+.85*hi)),6)for n,(lo,hi)in ranges.items()}
    if e=='E02':params['angle']=22.731
-   if e=='E07':params['offset']=.2
+   if e=='E07':params['offset']=.4
    assert not any(all(abs(old[n]-params[n])<1e-5 for n in params)for old in prior)
    deck=root/k/(k+'.k')
    if not deck.exists():model.generate(dict(params,run_id=k),root/k)
