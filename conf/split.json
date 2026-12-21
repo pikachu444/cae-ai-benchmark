@@ -1,0 +1,19 @@
+{
+ "accepted": 1315,
+ "excluded": 3,
+ "counts": {
+  "train": 948,
+  "val": 119,
+  "test": 124,
+  "ood": 74,
+  "contact_study": 50
+ },
+ "E02_high": {
+  "train": 14,
+  "test": 4,
+  "val": 2,
+  "ood": 2
+ },
+ "qc_sha": "d0a4d8dcb8cb6947ea1f64e81a1132b2efbdda22df78e24c56a687f48a3a7aec",
+ "sha": "6da532b662f5a7515a29adc8cd39626b65e026fade190d8f6a4d758c39efc4d4"
+}

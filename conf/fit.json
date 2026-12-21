@@ -1,0 +1,10 @@
+{
+ "base":"632aeea700505799b02a6df6f476af610f9900a3",
+ "split_sha":"6da532b662f5a7515a29adc8cd39626b65e026fade190d8f6a4d758c39efc4d4",
+ "batch":4, "pilot_lr":[0.00005,0.0002,0.0006], "pilot_seed":412,"seeds":[41,73,103],
+ "warmup":200, "cap":4800,"min_steps":1600,"every":200,"patience":8,"improve":0.002,
+ "pilot_steps":400,"pilot_warmup":40,"val_frames":5,
+ "selection":"case_mean_body_displacement_rmse_mm","rotation_factor":0.01,
+ "weights":[1,0.1,0.1],"clip":1.0,"weight_decay":0.01,"cosine_floor":0.05,
+ "devices":{"PC":["E04:crashtral_s","E04:crashtral_m"],"K0":["E08:crashtral_s"],"K1":["E08:crashtral_m"]}
+}
