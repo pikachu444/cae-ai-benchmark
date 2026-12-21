@@ -1,0 +1,304 @@
+{
+  "version": "2.3.0",
+  "default": [
+    "meshgraphnet",
+    "meshgraphnet_ar",
+    "transolver",
+    "geotransolver",
+    "figconvunet"
+  ],
+  "presets": {
+    "meshgraphnet": {
+      "source": "NVIDIA PhysicsNeMo v2.3.0 crash/conf/model/mgn_one_shot.yaml",
+      "kwargs": {
+        "input_dim_nodes": 4,
+        "input_dim_edges": 4,
+        "output_dim": 75,
+        "do_concat_trick": true,
+        "num_processor_checkpoint_segments": 3,
+        "processor_size": 15,
+        "hidden_dim_processor": 128,
+        "hidden_dim_edge_encoder": 128,
+        "hidden_dim_node_encoder": 128,
+        "hidden_dim_node_decoder": 128
+      },
+      "mode": "oneshot",
+      "loss": "normalized_position_mse",
+      "optimizer": "adam",
+      "future": 25
+    },
+    "transolver": {
+      "source": "NVIDIA PhysicsNeMo v2.3.0 crash/conf/model/transolver_one_shot.yaml",
+      "kwargs": {
+        "functional_dim": 4,
+        "embedding_dim": 3,
+        "out_dim": 75,
+        "slice_num": 128,
+        "n_layers": 6,
+        "unified_pos": false,
+        "structured_shape": null,
+        "use_te": false,
+        "time_input": false,
+        "activation_checkpointing": false,
+        "checkpointing_ratio": 1.0,
+        "n_head": 8,
+        "n_hidden": 256,
+        "mlp_ratio": 4
+      },
+      "mode": "oneshot",
+      "loss": "normalized_position_mse",
+      "optimizer": "adam",
+      "future": 25
+    },
+    "geotransolver": {
+      "source": "NVIDIA PhysicsNeMo v2.3.0 crash/conf/model/geotransolver_time_conditional.yaml",
+      "kwargs": {
+        "functional_dim": 4,
+        "out_dim": 3,
+        "geometry_dim": 3,
+        "global_dim": null,
+        "slice_num": 128,
+        "n_layers": 6,
+        "use_te": false,
+        "time_input": false,
+        "include_local_features": true,
+        "activation_checkpointing": false,
+        "checkpointing_ratio": 1.0,
+        "activation_checkpointing_components": [
+          "blocks"
+        ],
+        "n_head": 8,
+        "n_hidden": 256,
+        "mlp_ratio": 4,
+        "radii": [
+          0.05,
+          0.25
+        ],
+        "neighbors_in_radius": [
+          8,
+          32
+        ],
+        "n_hidden_local": 32
+      },
+      "mode": "tc",
+      "loss": "normalized_position_mse",
+      "optimizer": "adam",
+      "future": 25
+    },
+    "figconvunet": {
+      "source": "NVIDIA PhysicsNeMo v2.3.0 crash/conf/model/figconvunet_one_shot.yaml",
+      "kwargs": {
+        "in_channels": 4,
+        "out_channels": 75,
+        "kernel_size": 3,
+        "hidden_channels": [
+          16,
+          16,
+          16
+        ],
+        "num_levels": 2,
+        "num_down_blocks": 1,
+        "num_up_blocks": 1,
+        "mlp_channels": [
+          256,
+          256
+        ],
+        "aabb_max": [
+          2.0,
+          2.0,
+          2.0
+        ],
+        "aabb_min": [
+          -2.0,
+          -2.0,
+          -2.0
+        ],
+        "voxel_size": null,
+        "resolution_memory_format_pairs": [
+          [
+            "b_xc_y_z",
+            [
+              2,
+              64,
+              64
+            ]
+          ],
+          [
+            "b_yc_x_z",
+            [
+              64,
+              2,
+              64
+            ]
+          ],
+          [
+            "b_zc_x_y",
+            [
+              64,
+              64,
+              2
+            ]
+          ]
+        ],
+        "use_rel_pos": true,
+        "use_rel_pos_embed": true,
+        "pos_encode_dim": 16,
+        "communication_types": [
+          "sum"
+        ],
+        "to_point_sample_method": "graphconv",
+        "neighbor_search_type": "knn",
+        "knn_k": 16,
+        "reductions": [
+          "mean"
+        ],
+        "use_scalar_output": false,
+        "has_input_features": true,
+        "pooling_type": "max",
+        "pooling_layers": [
+          2
+        ]
+      },
+      "mode": "oneshot",
+      "loss": "normalized_position_mse",
+      "optimizer": "adam",
+      "future": 25
+    },
+    "geo_bumper": {
+      "source": "crash/conf/bumper_geotransolver_time_conditional.yaml",
+      "kwargs": {
+        "functional_dim": 4,
+        "out_dim": 5,
+        "geometry_dim": 3,
+        "global_dim": 3,
+        "slice_num": 128,
+        "n_layers": 6,
+        "use_te": false,
+        "time_input": false,
+        "include_local_features": true,
+        "activation_checkpointing": false,
+        "checkpointing_ratio": 1.0,
+        "activation_checkpointing_components": [
+          "blocks"
+        ],
+        "n_head": 8,
+        "n_hidden": 256,
+        "mlp_ratio": 4,
+        "radii": [
+          0.05,
+          0.25
+        ],
+        "neighbors_in_radius": [
+          8,
+          32
+        ],
+        "n_hidden_local": 32
+      },
+      "mode": "tc",
+      "loss": "normalized_position_raw_eps_vm",
+      "optimizer": "muon_adamw",
+      "future": 50
+    },
+    "meshgraphnet_ar": {
+      "source": "Pfaff 2010.03409 v4 \u00a73 and Tables 1-3. DM cloth_model.py:74-90",
+      "mode": "cloth",
+      "sigma": 0.003,
+      "gamma": 0.1,
+      "radius": 0.05,
+      "width": 128,
+      "depth": 15,
+      "loss": "normal_node_acceleration_squared_sum",
+      "optimizer": "adam"
+    },
+    "pfaff_plate": {
+      "source": "Pfaff 2010.03409 v4 \u00a73 and Tables 1-3. DM cloth_model.py:74-90",
+      "mode": "plate",
+      "sigma": 0.003,
+      "gamma": 1.0,
+      "radius": 0.03,
+      "width": 128,
+      "depth": 15,
+      "loss": "normal_node_velocity_and_stress_squared_sum",
+      "optimizer": "adam"
+    },
+    "wu_car": {
+      "source": "Wu Transolver Car-Design-ShapeNetCar, main.py and train.py",
+      "mode": "cfd",
+      "kwargs": {
+        "functional_dim": 7,
+        "embedding_dim": 0,
+        "out_dim": 4,
+        "n_hidden": 256,
+        "n_head": 8,
+        "n_layers": 8,
+        "slice_num": 32,
+        "mlp_ratio": 2,
+        "use_te": false
+      },
+      "loss": "velocity_mse_plus_half_surface_pressure",
+      "optimizer": "adam_onecycle"
+    },
+    "fig_drivaer": {
+      "source": "PhysicsNeMo DrivAerNet CFD figconv_unet.yaml",
+      "mode": "cfd",
+      "loss": "surface_pressure_mse_plus_drag_mse",
+      "optimizer": "adam_step",
+      "kwargs": {
+        "in_channels": 1,
+        "out_channels": 1,
+        "kernel_size": 5,
+        "num_levels": 2,
+        "hidden_channels": [
+          16,
+          16,
+          16
+        ],
+        "resolution_memory_format_pairs": [
+          [
+            "b_xc_y_z",
+            [
+              5,
+              150,
+              100
+            ]
+          ],
+          [
+            "b_yc_x_z",
+            [
+              250,
+              3,
+              100
+            ]
+          ],
+          [
+            "b_zc_x_y",
+            [
+              250,
+              150,
+              2
+            ]
+          ]
+        ],
+        "neighbor_search_type": "radius",
+        "reductions": [
+          "mean"
+        ],
+        "aabb_min": [
+          -2.75,
+          -1.5,
+          -1.0
+        ],
+        "aabb_max": [
+          2.75,
+          1.5,
+          1.0
+        ],
+        "use_scalar_output": true
+      }
+    }
+  },
+  "reference_lr": 0.0001,
+  "end_lr": 3e-07,
+  "weight_decay": 0.0001,
+  "training_authorized": false
+}
