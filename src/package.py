@@ -1,14 +1,16 @@
 from pc_link import *
 import io,zipfile
-def package(dest,custom=None):
+def package(dest,custom=None,training=None):
+ training=training or V/'src/fit.py'
  dest.mkdir(exist_ok=False,parents=True)
  root=COMP/'work/src632/src'
  files=[f for f in sorted((root/'crashbench').rglob("*.py")) if f.relative_to(root).parts[1] in ('__init__.py','data','models','train')]
- plan=custom or rd(V/'conf/fit.json');plan.update(commit=commit(),fit_sha=sha(V/'src/fit.py'),library={str(f.relative_to(root)):sha(f)for f in files})
+ plan=custom or rd(V/'conf/fit.json');plan.update(commit=commit(),fit_sha=sha(training),library={str(f.relative_to(root)):sha(f)for f in files})
  dump(dest/'plan.json',plan)
  with zipfile.ZipFile(dest/'code.zip','x',compression=8)as z:
   for f in files:z.write(f,str(f.relative_to(root)))
-  for f in [V/'conf/index.csv',V/'src/fit.py',dest/'plan.json']:z.write(f,f.name)
+  for f in [V/'conf/index.csv',dest/'plan.json']:z.write(f,f.name)
+  z.write(training,'fit.py')
  return sha(dest/'code.zip')
 if __name__=='__main__':
  run=V/'run'/sys.argv[1]

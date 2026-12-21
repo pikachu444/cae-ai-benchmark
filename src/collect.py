@@ -1,9 +1,9 @@
 from pc_link import *
 import traceback,numpy as np,zarr,math
 b=V/'run/dyn01';dest=V/'out/dyn01';plan=rd(b/'plan.json')
-def fetch_pc(folder):
+def fetch_pc(folder,job='dyn01'):
  root=dest/'pc'/folder;root.mkdir(exist_ok=True,parents=True)
- name='dyn01/res/'+folder+'/'
+ name=job+'/res/'+folder+'/'
  f=root/'done.json'
  if not f.exists():dump(f,json.loads(pc("print((v/"+repr(name+'done.json')+").read_text())")))
  for key,h in rd(f)['files'].items():
@@ -27,7 +27,10 @@ def verify(root,archive=None):
   assert m['model_sha']==sha(folder/'best.pt') and set(q['id']for q in res['cases'])==set(t)and len(t)==len(res['cases'])
   for q in res['cases']:
    k=q['id'];base_path=archive if archive is not None else COMP/'work/dynamic'
-   g=zarr.open_group(str(base_path/t[k]['example']/(k+'.zarr')),mode='r')
+   location=base_path/t[k]['example']/(k+'.zarr')
+   if archive is None and not location.exists():location=V/'out/recovery/data'/t[k]['example']/(k+'.zarr')
+   assert (location/'.verified').exists()
+   g=zarr.open_group(str(location),mode='r')
    with np.load(folder/(k+'.npz')) as a:
     np.testing.assert_array_equal(a['times_ms'],g['time'][1:])
     pred,body=a['pred_mm'],a['body']
