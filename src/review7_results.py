@@ -10,7 +10,7 @@ PROBE = ROOT / "paired"
 OUT = V / "out/review7/validation400"
 
 
-def analyze():
+def analyze(check_only=False):
     stop = rd(ROOT / "stop400/stopped.json")
     settings = rd(PROBE / "run.json")["config"]["resolved"]
     config = dict(
@@ -87,6 +87,21 @@ def analyze():
         "",
         "검증 설계별로 변형체 절점의 정규 시점 전체에서 성분별 RMSE와 변위 벡터 상대 L2를 산출한 뒤 설계 평균을 냈습니다. 차이는 같은 설계를 짝지어 10,000회 부트스트랩했습니다. 음수는 5항 쪽의 오차가 작은 경우입니다. 단일 시드이므로 시드 변동은 포함하지 않습니다.",
     ] + trends
+    if check_only:
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+
+        assert rd(OUT / "run.json")["config"] == {**config, "files": receipts}
+        with TemporaryDirectory() as tmp:
+            for name, data in (("validation", measures), ("terms", windows)):
+                filename = name + ".csv"
+                table(Path(tmp) / filename, data)
+                assert sha(Path(tmp) / filename) == sha(OUT / filename) == rd(OUT / "checked.json")[name]
+        assert (OUT / "result.md").read_text() == "\n".join(report) + "\n"
+        print(
+            "400 steps, 44 validation pairs, both checkpoint arms, bootstrap and all 48 loss windows verified"
+        )
+        return
     record(OUT, {**config, "files": receipts})
     table(OUT / "validation.csv", measures)
     table(OUT / "terms.csv", windows)
@@ -100,4 +115,8 @@ def analyze():
 
 
 if __name__ == "__main__":
-    analyze()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-only", action="store_true")
+    analyze(parser.parse_args().check_only)
