@@ -8,6 +8,7 @@ from operator10 import submit
 from dispatch10 import archive, program, PROOF, physics_bundle8
 from protocol7 import require_authorized, Progress, json_sha
 import data10
+from timing10 import allocation_floor
 
 
 def guard(name, plan, policy, seconds):
@@ -114,6 +115,31 @@ def verify(wave):
             assert row["checkpoint_sha256"] == sha(dest / (s["id"] + ".pt"))
             meta = rd(data10.local(plan["group"]) / (s["ex"] + ".json"))
             assert [v["id"] for v in row["validation"]] == meta["val"]
+            if s["track"] in ("p1_dynamic", "p2_collision"):
+                for v in row["validation"]:
+                    length = meta.get("lengths", {}).get(v["id"], meta["horizon"])
+                    assert v["frames"] == (
+                        length // 4 if s["model"] == "meshgraphnet_ar" else length
+                    )
+            if s["track"] in ("p1_static", "p2_phone") or s["model"] not in (
+                "figconvunet",
+                "meshgraphnet",
+                "transolver",
+            ):
+                expected_times = 8000
+            else:
+                from random import Random
+
+                generator = Random(s["seed"])
+                train = list(meta["train"])
+                expected_times = 0
+                for start in range(0, 8000, len(train)):
+                    generator.shuffle(train)
+                    expected_times += sum(
+                        meta.get("lengths", {}).get(case, meta["horizon"])
+                        for case in train[: 8000 - start]
+                    )
+            assert row["supervised_times"] == expected_times
             assert math.isclose(
                 statistics.mean(v["rel_pct"] for v in row["validation"]),
                 row["relative_pct"],
@@ -172,14 +198,20 @@ def verify(wave):
     )
 
 
-def wait_quota(needed):
+def wait_quota(floors):
     while not (R / "STOP").exists():
         state = quota()
         remaining = state["allowed_s"] - state["used_s"] - state["reserved_s"]
         if state["reserved_s"] > 0:
-            raise RuntimeError("another session is reserved")
-        if remaining >= needed + 90:
-            return remaining
+            dump(
+                R / "queue.json", dict(at=now(), stage="reservation_wait", quota=state)
+            )
+            time.sleep(60)
+            continue
+        for wave, seconds in floors.items():
+            if remaining >= seconds + 90:
+                return wave, remaining
+        needed = min(floors.values())
         reset = (
             dt.datetime.fromisoformat(state["reset"])
             .replace(tzinfo=dt.timezone.utc)
@@ -216,11 +248,13 @@ def run():
             dump(R / "queue.json", dict(at=now(), stage="data_wait", open=open_jobs))
             time.sleep(120)
             continue
-        wave = available[0]
+        floors = {
+            name: allocation_floor(name, max(fixed["waves"][name]["expected_s"]))
+            for name in available
+        }
+        wave, remaining = wait_quota(floors)
         cost = max(fixed["waves"][wave]["expected_s"])
-        factor = 1.6 if wave in ("bend", "front") else 2.25
-        minimum = int(600 + cost * factor)
-        remaining = wait_quota(minimum)
+        minimum = floors[wave]
         seconds = min(42000, int(remaining - 60), max(minimum, int(2.75 * cost + 1200)))
         plan, code = build(wave, seconds)
         dump(
