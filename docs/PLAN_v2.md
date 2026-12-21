@@ -59,11 +59,17 @@ Kaggle의 주간 30시간은 두 장의 합산 GPU시간과 다릅니다. 첫 �
 | Oracle ARM 2 vCPU | 분할, 09 민감도, E9 기준해, TD·C-HiDeNN·POD, 검증·통계·상태 기록을 담당합니다. |
 | Kaggle | D02를 유지하고 결과 검산 뒤 고정 학습률의 직접 예측 모델과 E09·E10 AR을 배정합니다. 누락 복구분은 E09 입력과 함께 비공개로만 사용합니다. |
 
+## 실행 대기열과 기록 단위
+
+- 96회는 동적 기준 6종(MGN-AR, Transolver, GeoTransolver, FIGConvUNet, Crashtral-lite S/M) × 10예제에 세 예제의 추가 36회를 더한 수입니다. 정적 MGN, 연구2의 직접 MGN, 자체 C-HiDeNN과 HiDeNN-TD를 이 횟수에 더해 세지 않습니다.
+- 첫 자동 배정은 Kaggle 30회와 노트북 4회입니다. L01~L06은 D02 회수·검산 및 학습률 고정 후 E01·E05와 E03·E07을 각 3개 모델로 학습합니다. L07~L09는 01·02 선행 해석 QC와 앞 라운드 검산 후 E02·E06의 3시드 18회를 실행합니다. PC 인계 HANDOFF_laptop_P1_AR01.md는 같은 선행 해석 64건 검산 뒤 E01·E02의 AR 4회에만 사용합니다.
+- 나머지 62회는 자원 배정표에 있고 제출 전입니다. 메모리·저장 공간과 첫 학습의 실제 시간을 확인해 이어갑니다. 선행 D01·D02의 결과나 P1 코드 검사 횟수를 96회 완료로 세지 않습니다.
+
 ## 일정과 산출물
 
 - 12월 21일은 P1 코드 검사와 P2 해석 착수, P4 비선형 240건 계산을 병행합니다. 동일 덱과 동일 솔버의 3건을 재사용하고 나머지 237건을 계산합니다. 건당 100~160초 가정 시 단독 연산 약 6.6~10.5시간이며 다른 CPU 작업과의 경합은 별도입니다.
 - 12월 22~25일에는 P2 학습용 해석 품질과 검증·시험 개방 조건을 확인하고 P3 기본 시드, E9 새 기준해 비교를 진행합니다. E02·E06·E10의 추가 시드는 P2를 밀어내지 않는 범위에 배정합니다. 실제 진행은 상태 파일의 증거를 따릅니다.
-- P5 저장 오류 20건은 복구했습니다. 전체 1,318건에서 3건을 제외했습니다. 학습 948·검증 119·시험 124·OOD 74·접촉 연구 50입니다. E02 18° 이상은 14·2·4건입니다. 요청한 OOD 72건과의 차이는 ID를 확인한 뒤 처리합니다.
+- P5 저장 오류 20건은 복구했습니다. 전체 1,318건에서 3건을 제외했습니다. 학습 948·검증 119·시험 124·OOD 74·접촉 연구 50입니다. E02 18° 이상은 14·2·4건입니다. 기존 OOD 72건과 복구된 E09_0165·E09_0167을 conf/ood_evaluation.csv에서 분리했습니다. 평가 시 원래 72건과 추가 2건 효과를 따로 제시합니다.
 - Oracle 기준 경로는 ~/projects/CAE-AI-Benchmark/Phase01/v2와 ~/projects/CAE-AI-Benchmark/Phase02/geometry_v2입니다. 상대 경로는 별도 표기 없으면 전자를 뜻합니다. 신규 실행마다 코드 커밋, 설정 해시, 분할과 입력 버전, 비용, 종료 이유를 보관합니다.
 - Drive 기준 경로는 gdrive:crashtral-study/CAE-AI-Benchmark/입니다. PLAN_v2.md, STATUS.md, REPORT_v2_draft.md 및 최종 CAE_report_v2.html을 구분합니다. 인계 파일은 상위 crashtral-study/HANDOFF_laptop_P2_GEO01.md입니다. 원본과 기존 감시기 상태 파일은 보존합니다.
 - 최종 HTML은 CAE_report_v2_template.html의 report-data JSON만 생성합니다. REPORT_v2_template.md는 내용 점검표입니다. 그림은 ~/projects/crashtral/comparison_v2/report_assets/render_compare.py 및 render_all.sh로 v2 가중치에서 다시 만들고 E09·E10은 강체벽과 충돌체를 숨깁니다. 결과 검증 이후에 수행합니다.
