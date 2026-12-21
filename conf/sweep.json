@@ -1,0 +1,27 @@
+{
+ "sha": {
+  "E01": "fd3e884c94aecd0c7ac9c269d68d3d4ae4e8450435a73cd0cc63e32aa72cd5cf",
+  "E02": "59f18d93fb58c658c0627b170c671dc49deb585f3dfa96ac58cbd7b47b79c878",
+  "E03": "a0cb62438bc97dd9542856b63b40d1d219de544e55b9ccc8c0ae609146408db8",
+  "E05": "2015455b00af0224e7d801314caa5a7d8422ac8c6bd9b975eb1ecc9f4341714c",
+  "E06": "585a2681fcd915401b8adeee3b70e10455799dd2cc31696dec065f94b4aafa79",
+  "E07": "8b21edddd622a95410af0434de57181c91424a1c95172f802ad36feff44fae79"
+ },
+ "groups": [
+  [
+   "E01",
+   "E02"
+  ],
+  [
+   "E03",
+   "E05"
+  ],
+  [
+   "E06",
+   "E07"
+  ]
+ ],
+ "version": 17,
+ "quota_min_h": 12,
+ "free_min_gib": 20
+}

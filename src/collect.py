@@ -14,7 +14,7 @@ def fetch_pc(folder):
    subprocess.run(cmd,input=(base+'\nwith (v/'+repr(name+key)+").open('rb')as f:shutil.copyfileobj(f,sys.stdout.buffer)\n").encode(),stdout=stream,check=True,timeout=1200)
   assert sha(q)==h;os.replace(q,t)
  return root
-def verify(root):
+def verify(root,archive=None):
  if (root/'verified.json').exists():return rd(root/'verified.json')
  e=root.name.split('_')[0]
  for key,h in rd(root/'done.json')['files'].items():
@@ -26,14 +26,16 @@ def verify(root):
   assert m['config']['plan']==plan and m['config']['seed']==seed and m['steps']>=plan['min_steps']
   assert m['model_sha']==sha(folder/'best.pt') and set(q['id']for q in res['cases'])==set(t)and len(t)==len(res['cases'])
   for q in res['cases']:
-   k=q['id'];g=zarr.open_group(str(COMP/'work/dynamic'/t[k]['example']/(k+'.zarr')),mode='r')
+   k=q['id'];base_path=archive if archive is not None else COMP/'work/dynamic'
+   g=zarr.open_group(str(base_path/t[k]['example']/(k+'.zarr')),mode='r')
    with np.load(folder/(k+'.npz')) as a:
     np.testing.assert_array_equal(a['times_ms'],g['time'][1:])
     pred,body=a['pred_mm'],a['body']
-    assert {p['id']for p in g.attrs['parts']if p['rigid']}=={2}
+    rigid={p['id']for p in g.attrs['parts']if p['rigid']}
+    assert rigid==({2,3,4} if e=='E03'else {2})
     # Independently construct the tool mask from shell connectivity.
     from crashbench.data.dataset import _mesh,_params
-    mask=_mesh(g,_params(g,t[k]['example'])[1],t[k]['example']).node_part.numpy()!=2
+    mask=~np.isin(_mesh(g,_params(g,t[k]['example'])[1],t[k]['example']).node_part.numpy(),list(rigid))
     assert np.array_equal(body,mask)
     y=g['fields/displacement'][1:];assert pred.shape==y.shape
     err=(pred-y)[:,mask].astype(float)

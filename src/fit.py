@@ -37,7 +37,9 @@ def assess(m,ds,st,c,d=None):
    ps=predict(m,xs,st);p=torch.stack([st.physical(p)['displacement']for p in ps])
    if d:torch.cuda.synchronize();predict_s+=time.perf_counter()-t
    pred.append(p);obs.append(torch.stack([s.targets['displacement']for s in xs]))
-  mask=xs[0].mesh.node_part!=2;assert mask.any() and (~mask).any()
+  part=xs[0].mesh.node_part;mask=part!=2
+  if a.run_id.startswith("E03_"):mask=mask & (part!=3) & (part!=4)
+  assert mask.any() and (~mask).any()
   y=torch.cat(obs);p=torch.cat(pred);diff=(p-y)[:,mask];err=float(diff.double().square().sum())
   cnt+=diff.numel();sse+=err;r=math.sqrt(err/diff.numel());assert math.isfinite(r)
   v=dict(id=a.run_id,rmse_mm=r,n=diff.numel(),sse=err)
