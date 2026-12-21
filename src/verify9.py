@@ -6,7 +6,7 @@ from plan9 import choose, control
 from protocol7 import json_sha
 
 ROOT = V / "out/review9"
-SLOT = ROOT / "cae-p1-search-shared-v9"
+SLOT = ROOT / "cae-p1-search-rest-v9"
 
 
 def receipt(p):
@@ -139,7 +139,21 @@ def verify(complete=False):
     )
     summary = rd(result / "complete.json")
     assert summary["run_id"] == plan["run_id"] and summary["commit"] == runs["code"]
-    records = []
+    records = rd(ROOT / "carry/verified.json")
+    prior = ROOT / "cae-p1-search-shared-v9"
+    assert records == rd(ROOT / "carry/verified.json") and len(records) == 6
+    for x in records:
+        assert x["config_sha256"] == json_sha(
+            [rd(prior / "run.json")["config"]["plan"], x["spec"]]
+        )
+        assert x["updates"] == 800 and x["samples"] == 800
+        source = prior / "received" / (x["spec"]["id"] + ".json")
+        if not source.exists():
+            source = ROOT / "carry" / source.name
+            assert x["validation_checkpoint_sha"] == sha(
+                prior / "received/gpu0/last.pt"
+            )
+        assert rd(source) == x
 
     def verify_trial(spec, gpu):
         entry = rd(result / (spec["id"] + ".json"))
@@ -160,9 +174,11 @@ def verify(complete=False):
         return entry
 
     for i, q in enumerate(slots):
-        records.extend(verify_trial(spec, i) for spec in q)
+        records.extend(verify_trial(spec, i) for spec in q[3:])
     selection = choose(policy, records)
-    assert json.loads(json.dumps(selection)) == rd(result / "selection.json")
+    assert json.loads(json.dumps({"figconvunet": selection["figconvunet"]})) == rd(
+        result / "selection.json"
+    )
     original = verify_trial(control(selection), 0)
     assert original["started"] >= max(r["ended"] for r in records)
     print(

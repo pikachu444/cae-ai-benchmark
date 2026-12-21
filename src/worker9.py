@@ -107,19 +107,21 @@ def run():
             torch.cuda.empty_cache()
 
         jobs = plan["slots"][idx]
-        for ordinal, spec in enumerate(jobs):
+        assert plan["offset"] == 3
+        for ordinal, spec in enumerate(jobs[3:], start=3):
             run_one(spec)
         ordinal = len(jobs)
         progress(0, True)
         if idx == 0:
             all_paths = [
-                where / (s["id"] + ".json") for slot in plan["slots"] for s in slot
+                where / (s["id"] + ".json") for slot in plan["slots"] for s in slot[3:]
             ]
             while not all(p.is_file() for p in all_paths):
                 progress(0)
                 time.sleep(1)
             scores = choose(
-                msg["policy"], [json.loads(p.read_text()) for p in all_paths]
+                dict(msg["policy"], audit_complete=["figconvunet"]),
+                [json.loads(p.read_text()) for p in all_paths],
             )
             write(where / "selection.json", scores)
             run_one(control(scores))

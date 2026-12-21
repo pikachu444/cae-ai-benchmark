@@ -10,7 +10,7 @@ from pathlib import Path
 import sys, secrets, io, base64, zipfile, lzma, hashlib, statistics, math, json, traceback
 import physics_bundle8, dataset9
 
-NAME = "cae-p1-search-shared-v9"
+NAME = "cae-p1-search-rest-v9"
 POL = V / "conf/decision_v9.json"
 STATUS = V / "out/status00-!9a.md"
 
@@ -33,12 +33,12 @@ def report(folder, plan, state):
                     for c in counts:
                         latest[c[0]] = c[1:]
         text = []
-        done = 0
+        done = 6 if (ROOT / "carry/verified.json").exists() else 5
         for i, slot in enumerate(plan["slots"]):
             if i not in latest:
                 continue
             k, j = latest[i]
-            done += min(k, len(slot))
+            done += max(0, min(k, len(slot)) - plan["offset"])
             trial = slot[k]["id"] if k < len(slot) else "탐색 배정분 종료"
             if i == 0 and k == len(slot) and j > 0:
                 trial = "FIG 원 범위 대조"
@@ -46,7 +46,7 @@ def report(folder, plan, state):
         info = dict(at=now(), state=state, workers=latest, reported=done)
         dump(folder / "progress.json", info)
         STATUS.write_text(
-            f"- Kaggle {state}. 검증까지 마친 것으로 실행기가 보고한 조합 {done}/63, 회수 검산 전. "
+            f"- Kaggle {state}. 검증 종료 보고 누계 {done}/63. 이전 실행의 결과를 포함하며 신규 결과는 회수 검산 전입니다. "
             + ", ".join(text)
             + ". 본실행은 차단 상태입니다."
         )
@@ -101,7 +101,7 @@ def verify():
         complete["commit"] == receipt["code"] and complete["run_id"] == plan["run_id"]
     )
     assert rd(dest / "identity.json")["session"] == complete["session"]
-    actual = []
+    actual = rd(ROOT / "carry/verified.json")
 
     def one(spec, i):
         entry = rd(dest / (spec["id"] + ".json"))
@@ -127,12 +127,14 @@ def verify():
 
     for i, slot in enumerate(plan["slots"]):
         assert rd(dest / ("gpu%d" % i) / "complete.json")["updates"] == 800 * (
-            len(slot) + int(i == 0)
+            len(slot) - 3 + int(i == 0)
         )
-        actual.extend(one(spec, i) for spec in slot)
+        actual.extend(one(spec, i) for spec in slot[3:])
     assert len(actual) == 63
     result = choose(policy, actual)
-    assert json.loads(json.dumps(result)) == rd(dest / "selection.json")
+    assert json.loads(json.dumps({"figconvunet": result["figconvunet"]})) == rd(
+        dest / "selection.json"
+    )
     orig = one(control(result), 0)
     assert orig["started"] >= max(x["ended"] for x in actual)
     dump(
@@ -193,6 +195,8 @@ def launch():
         wall_seconds=23200,
         zip_sha256=digest,
         slots=q,
+        offset=3,
+        source_ar_sha=rd(ROOT / "carry/run.json")["config"]["source"],
         expected_s=estimate,
         batch=1,
         n=800,

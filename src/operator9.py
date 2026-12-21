@@ -20,7 +20,26 @@ def guard(slug, plan, policy, seconds):
             and plan["models"] == ["meshgraphnet_ar"]
             and seconds <= 480
         )
-    elif slug == "cae-p1-search-shared-v9":
+    elif slug == "cae-p1-search-rest-v9":
+        prev = ROOT / "cae-p1-search-shared-v9"
+        assert (
+            rd(prev / "closed.json")["restored"]
+            and rd(prev / "terminal.json")["state"] == "complete"
+        )
+        assert rd(prev / "after.json")["reserved_s"] == 0 and plan["offset"] == 3
+        assert rd(prev / "received/gpu1/issue.json")["trial"] == 3
+        assert rd(prev / "received/gpu0/issue.json")["trial"] == 2
+        assert sha(prev / "received/gpu0/last.pt") == plan["source_ar_sha"]
+        assert plan["source_ar_sha"] == rd(ROOT / "carry/run.json")["config"]["source"]
+        assert plan["slots"][0][2] == rd(ROOT / "carry/run.json")["config"]["spec"]
+        for spec in [
+            s for q in plan["slots"] for s in q[:3] if s != plan["slots"][0][2]
+        ]:
+            r = rd(prev / "received" / (spec["id"] + ".json"))
+            assert (
+                r["spec"] == spec and r["updates"] == 800 and len(r["validation"]) == 7
+            )
+        assert len(plan["slots"][0][3:]) + len(plan["slots"][1][3:]) == 57
         stopped = ROOT / "cae-p1-search-guard-v9"
         assert (
             rd(stopped / "closed.json")["restored"]
