@@ -1,0 +1,8 @@
+[Unit]
+Description=Phase01 v2 and Phase02 status fragment for the existing Drive publisher
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/projects/CAE-AI-Benchmark/Phase01/v2
+Environment=PYTHONPATH=/home/ubuntu/projects/CAE-AI-Benchmark/Phase01/v2/src
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/ubuntu/.local/share/pipx/venvs/kaggle/bin/python -Bu /home/ubuntu/projects/CAE-AI-Benchmark/Phase01/v2/src/cadence10.py

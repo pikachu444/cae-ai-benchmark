@@ -1,0 +1,8 @@
+[Unit]
+Description=09 and 21 KST CAE project status
+[Timer]
+OnCalendar=*-*-* 00,12:00:00 UTC
+AccuracySec=1s
+Persistent=true
+[Install]
+WantedBy=timers.target
