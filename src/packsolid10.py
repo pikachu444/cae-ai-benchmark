@@ -95,9 +95,17 @@ def prepare(ex):
         names = [r["name"] for r in meta["params"]]
         a = rd(REP / (ex + ".json"))["split"]
         ids = {k: a[k] for k in ("train", "val")}
-        assert [len(v) for v in ids.values()] == [180, 20] and all(
-            r["run_id"] in ids[r["split"]] for r in meta["runs"] if r["split"] in ids
-        )
+        # The FE database calls all 200 calibration rows train. The frozen report partitions them.
+        assert [len(v) for v in ids.values()] == [180, 20]
+        assert len(set(sum(a.values(), []))) == 240
+        assert set(ids["train"] + ids["val"]) == {
+            r["run_id"] for r in meta["runs"] if r["split"] == "train"
+        }
+        assert set(a["test"]) == {
+            r["run_id"] for r in meta["runs"] if r["split"] == "test"
+        }
+        if ex == "E8":
+            assert rd(REP / "E8.json")["index_sha256"] == sha(p / "index.json")
 
         def case(rid):
             f = zarr.open_group(str(p / (rid + ".zarr")), mode="r")
