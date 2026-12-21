@@ -1,4 +1,4 @@
-"""Short-lived read-only stop signal. Only a random, single-use run id ever leaves this handler."""
+"""Short-lived read-only stop signal. Optional v9 worker progress is limited to three bounded counters."""
 
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,7 +9,10 @@ from context import dump, now
 
 def funnel(*args):
     return subprocess.check_output(
-        ["sudo", "-n", "tailscale", "funnel", *args], stderr=subprocess.STDOUT, timeout=18, text=True
+        ["sudo", "-n", "tailscale", "funnel", *args],
+        stderr=subprocess.STDOUT,
+        timeout=18,
+        text=True,
     )
 
 
@@ -42,10 +45,26 @@ def lease(folder, run_id, ttl):
                 return
             t = time.time()
             stop = (folder / "STOP").exists() or time.monotonic() >= until
+            progress = None
+            if folder.parent.name == "review9":
+                import re
+
+                stop = stop or (folder.parent / "STOP").exists()
+                message = self.headers.get("X-CAE-Progress", "")
+                if kind == "kernel" and re.fullmatch(
+                    r"[01]/[0-9]{1,2}/[0-9]{1,3}", message
+                ):
+                    progress = list(map(int, message.split("/")))
             state = "STOP" if stop else "RUN"
-            info = dict(run_id=run_id, state=state, issued_unix=t - 3, expires_unix=t + 65)
+            info = dict(
+                run_id=run_id, state=state, issued_unix=t - 3, expires_unix=t + 65
+            )
             with (folder / "reads.jsonl").open("a") as log:
-                print(json.dumps(dict(**info, kind=kind)), file=log, flush=True)
+                print(
+                    json.dumps(dict(**info, kind=kind, progress=progress)),
+                    file=log,
+                    flush=True,
+                )
             data = json.dumps(info).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -71,12 +90,18 @@ def lease(folder, run_id, ttl):
                     if attempt == 4:
                         raise
                     time.sleep(2)
-            dump(folder / "reachable.json", dict(at=now(), path=route, upstream=upstream, expiry_s=ttl))
+            dump(
+                folder / "reachable.json",
+                dict(at=now(), path=route, upstream=upstream, expiry_s=ttl),
+            )
             yield url, token
         finally:
             try:
                 for name, entry in web()[host]["Handlers"].items():
-                    if name.rstrip("/") == route and entry.get("Proxy", "").rstrip("/") == upstream:
+                    if (
+                        name.rstrip("/") == route
+                        and entry.get("Proxy", "").rstrip("/") == upstream
+                    ):
                         funnel("--yes", *params, "off")
                         break
                 dump(folder / "closed.json", dict(at=now(), restored=before == web()))

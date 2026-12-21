@@ -20,8 +20,29 @@ def guard(slug, plan, policy, seconds):
             and plan["models"] == ["meshgraphnet_ar"]
             and seconds <= 480
         )
+    elif slug == "cae-p1-search-v9":
+        from plan9 import slots
+
+        assert policy["approval"]["lr_search"] and not policy["approval"]["main_runs"]
+        assert (
+            plan["stage"] == "lr"
+            and plan["batch"] == 1
+            and plan["n"] == 800
+            and seconds <= 24000
+        )
+        expected, _ = slots(
+            policy,
+            {
+                (n, e): 1
+                for n in policy["audit_complete"]
+                for e in policy["lr"]["examples"]
+            },
+        )
+        flat = lambda x: sorted([row for q in x for row in q], key=lambda r: r["id"])
+        assert len(plan["slots"]) == 2 and flat(plan["slots"]) == flat(expected)
+        assert rd(ROOT / AR / "priority.json")["delta_s"] <= 1080
     else:
-        raise PermissionError("LR pilot gate closed")
+        raise PermissionError("only the authorized pilot")
 
 
 def submit(slug, plan, policy, program, seconds, *, gpu=True, data_sources=()):
@@ -132,7 +153,11 @@ def submit(slug, plan, policy, program, seconds, *, gpu=True, data_sources=()):
             if state in ("complete", "error", "cancelled", "cancelAcknowledged"):
                 dump(folder / "terminal.json", dict(state=state, at=now()))
                 break
-            time.sleep(6)
+            if plan["stage"] == "lr":
+                from dispatch9 import report
+
+                report(folder, plan, state)
+            time.sleep(20 if plan["stage"] == "lr" else 6)
         else:
             raise TimeoutError("No confirmed endpoint. Stop lease expires.")
     receive(folder, slug)
