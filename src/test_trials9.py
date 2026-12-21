@@ -106,3 +106,31 @@ class PollBarrier(unittest.TestCase):
             with self.assertRaises(URLError):
                 guard()
             self.assertEqual(read.call_count, 4)
+
+
+class Future(unittest.TestCase):
+    def test_single_and_whole(self):
+        from pilot9 import absolute_future
+
+        x = torch.tensor([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9], [10.0, 11, 12]])
+        u = torch.arange(36.0).reshape(3, 4, 3)
+        truth = absolute_future(u, x)
+        self.assertEqual(truth.shape, (4, 2, 3))
+        for j in [1, 2]:
+            torch.testing.assert_close(truth[:, j - 1], u[j] + x)
+            torch.testing.assert_close(absolute_future(u, x, j), truth[:, j - 1])
+        with self.assertRaises(ValueError):
+            absolute_future(u, x, 0)
+
+    def test_physical_reference(self):
+        from pilot9 import absolute_future
+
+        for ex in ("E03", "E07", "E10"):
+            root = V / "out/review9/prepared"
+            rid = rd(root / (ex + ".json"))["train"][0]
+            a = load_case(root, rid)
+            u = a["targets"]["displacement"]
+            xyz = a["mesh"].coords
+            torch.testing.assert_close(
+                absolute_future(u, xyz).transpose(0, 1), u[1:] + xyz
+            )

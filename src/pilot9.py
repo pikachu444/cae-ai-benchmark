@@ -36,6 +36,17 @@ def load_case(root, rid):
     return a
 
 
+def absolute_future(u, initial, j=None):
+    """Build [N,T,3] or [N,3] only after broadcasting the rest geometry along time."""
+    if u.ndim != 3 or initial.shape != u.shape[1:] or u.size(-1) != 3:
+        raise ValueError("trajectory shape")
+    if j is not None:
+        if not 1 <= j < len(u):
+            raise ValueError("future frame required")
+        return u[j] + initial
+    return (u[1:] + initial[None]).transpose(0, 1)
+
+
 class Trial:
     def __init__(self, root, spec, device):
         self.root, self.device = root, device
@@ -143,10 +154,8 @@ class Trial:
             objective = self.model.training_objective(move(r, self.device), self.cal)
         else:
             inputs = self.inputs(a)
-            target = u[j] if self.tc else u[1:].transpose(0, 1)
-            truth = standard(
-                (target + a["mesh"].coords).to(self.device), self.stats["position"]
-            )
+            target = absolute_future(u, a["mesh"].coords, j)
+            truth = standard(target.to(self.device), self.stats["position"])
             estimate = self.model(**inputs, frame=j)
             objective = loss(estimate, truth)
         objective.backward()
