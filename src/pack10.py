@@ -104,7 +104,8 @@ def read_data(ex, split):
 
 def preprocess(ex):
     train = read_data(ex, "train")
-    params = {r["run_id"]: json.loads(r["params"]) for r in rows(RAW / "index.csv")}
+    manifest = {r["run_id"]: r for r in rows(RAW / "index.csv")}
+    params = {key: json.loads(r["params"]) for key, r in manifest.items()}
     meta = dict(
         train=[],
         val=[],
@@ -112,6 +113,10 @@ def preprocess(ex):
         lengths={},
     )
     norm = Norm.fit(train, CONFIG)
+    if ex == "E02":
+        # Raw solver end != last usable sample. Never infer pad labels from the requested deck time.
+        meta["horizon"] = len(norm.s) - 1
+        meta["cutoffs_ms"] = {}
     print(now(), ex, "time statistics", flush=True)
     sums = Sums()
     rest = []
@@ -123,10 +128,17 @@ def preprocess(ex):
             frames = [0] + torch.where(regular_frames(ds.times(i), CONFIG))[0].tolist()
             length = len(frames) - 1
             meta["lengths"][rid] = length
-            assert (
-                length == round(params[rid]["end_time"] * 2)
-                and length <= meta["horizon"]
-            ), (rid, length, meta["horizon"])
+            row = manifest[rid]
+            if ex == "E02" and row["tags"] == "wall_ke_stop":
+                cut = float(row["t_ke_1pct"])
+                delta = cut - float(ds.times(i)[frames[-1]])
+                assert (
+                    0.0 <= float(row["wall_ke_fraction"]) <= 0.01 and 0 <= delta <= 0.51
+                ), (rid, delta)
+                meta["cutoffs_ms"][rid] = cut
+            else:
+                assert length == round(params[rid]["end_time"] * 2), (rid, length)
+            assert 4 <= length <= meta["horizon"], (rid, length)
             q = ds.sample(i, frames)
             assert torch.allclose(q.time, torch.arange(length + 1) * 0.5, atol=0.01)
             m = q.mesh
@@ -219,6 +231,15 @@ if __name__ == "__main__":
     else:
         assert rd(DATA / "run.json")["config"] == cfg
     todo = ["E01", "E04", "E05", "E06", "E08", "E09", "E02"]
+    if (DATA / "E01.json").exists() and not (DATA / "E02.json").exists():
+        record(
+            ROOT / "packing_E02" / __import__("context").commit()[:10],
+            dict(
+                **cfg,
+                observations="0.5 ms grid truncated at registered KE stop, actual labels only",
+                prior=sha(DATA / "run.json"),
+            ),
+        )
     for ex in todo:
         if (DATA / (ex + ".json")).exists():
             continue
