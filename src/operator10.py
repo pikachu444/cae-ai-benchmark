@@ -22,8 +22,8 @@ def submit(slug, plan, policy, program, seconds, *, gpu=True, data_sources=()):
     lock = (ROOT / "single.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     for prior in [
-        *ROOT.glob("*/attempt.json"),
-        *(ROOT.parent / "review9").glob("*/attempt.json"),
+        *ROOT.glob("cae-*/attempt.json"),
+        *(ROOT.parent / "review9").glob("cae-*/attempt.json"),
     ]:
         if not (prior.parent / "terminal.json").exists():
             raise RuntimeError("previous submission unresolved")
