@@ -1,0 +1,6 @@
+source "$HOME/projects/CAE-AI-Benchmark/Phase01/v2/env.sh"
+export TORCHPATH="$PYTHONPATH"
+export PYTHONPATH="$V/src"
+export D16="$V/out/review16"
+export api="$HOME/.local/share/pipx/venvs/kaggle/bin/python"
+export TORCHPY="$py"

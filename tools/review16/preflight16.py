@@ -17,6 +17,7 @@ if __name__ == "__main__":
     assert len(sum(config["slots"], [])) == 15
     torch = sys.argv[1]
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="")
+    env["PYTHONPATH"] = os.environ["TORCHPATH"]
     reports = {}
     for test in ["test_gate16", "test_inputs16", "test_data16"]:
         log = D / (test + ".log")
