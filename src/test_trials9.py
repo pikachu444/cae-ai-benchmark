@@ -76,3 +76,33 @@ class Pilot(unittest.TestCase):
             )
 
         torch.testing.assert_close(gradient(False), gradient(True))
+
+
+class PollBarrier(unittest.TestCase):
+    def test_wait_before_fresh_permission(self):
+        from control7 import PrivateFlag
+        from unittest.mock import patch
+        from urllib.error import URLError
+
+        guard = PrivateFlag("https://example.invalid/start", "dummy")
+        with (
+            patch("time.sleep"),
+            patch.object(
+                guard,
+                "_fetch",
+                side_effect=[
+                    URLError("transport"),
+                    {"state": "STOP"},
+                    {"state": "RUN"},
+                ],
+            ) as read,
+        ):
+            self.assertEqual(guard()["state"], "STOP")
+            self.assertEqual(read.call_count, 2)
+        with (
+            patch("time.sleep"),
+            patch.object(guard, "_fetch", side_effect=URLError("offline")) as read,
+        ):
+            with self.assertRaises(URLError):
+                guard()
+            self.assertEqual(read.call_count, 4)

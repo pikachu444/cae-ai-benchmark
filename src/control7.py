@@ -55,6 +55,40 @@ class PrivateFlag:
         self.bearer = bearer
 
     def __call__(self):
+        # Retry only a read-only transport failure with the caller blocked at the
+        # control barrier. Never retry STOP, an invalid identity or a bad response.
+        from urllib.error import HTTPError, URLError
+        from http.client import RemoteDisconnected, IncompleteRead
+
+        for attempt in range(4):
+            try:
+                return self._fetch()
+            except HTTPError:
+                raise
+            except (
+                URLError,
+                TimeoutError,
+                ConnectionError,
+                RemoteDisconnected,
+                IncompleteRead,
+            ) as exc:
+                reason = getattr(exc, "reason", exc)
+                print(
+                    json.dumps(
+                        dict(
+                            event="waiting_for_control",
+                            attempt=attempt + 1,
+                            kind=type(reason).__name__,
+                            errno=getattr(reason, "errno", None),
+                        )
+                    ),
+                    flush=True,
+                )
+                if attempt == 3:
+                    raise
+                time.sleep(1 + attempt)
+
+    def _fetch(self):
         request = Request(
             self.url,
             headers={
@@ -75,7 +109,14 @@ class Control:
     """One immutable run id per launch. A stop is latched across all model transitions."""
 
     def __init__(
-        self, directory, run_id, commit, config_hash, interval=10, version=None, clock=time.time
+        self,
+        directory,
+        run_id,
+        commit,
+        config_hash,
+        interval=10,
+        version=None,
+        clock=time.time,
     ):
         if not run_id or not commit or not config_hash or not 1 <= interval <= 100:
             raise ValueError("missing provenance or invalid stop interval")

@@ -10,7 +10,7 @@ from pathlib import Path
 import sys, secrets, io, base64, zipfile, lzma, hashlib, statistics, math, json, traceback
 import physics_bundle8, dataset9
 
-NAME = "cae-p1-search-v9"
+NAME = "cae-p1-search-guard-v9"
 POL = V / "conf/decision_v9.json"
 STATUS = V / "out/status00-!9a.md"
 

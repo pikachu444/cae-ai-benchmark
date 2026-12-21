@@ -20,7 +20,24 @@ def guard(slug, plan, policy, seconds):
             and plan["models"] == ["meshgraphnet_ar"]
             and seconds <= 480
         )
-    elif slug == "cae-p1-search-v9":
+    elif slug == "cae-p1-search-guard-v9":
+        original = ROOT / "cae-p1-search-v9"
+        assert (
+            rd(original / "terminal.json")["state"] == "complete"
+            and rd(original / "closed.json")["restored"]
+        )
+        assert rd(original / "after.json")["reserved_s"] == 0
+        events = list(
+            map(
+                json.loads,
+                (original / "received/events.jsonl").read_text().splitlines(),
+            )
+        )
+        assert [event["event"] for event in events] == ["start", "stopped"] and events[
+            -1
+        ]["step"] == 0
+        assert not reads(original) and not any((original / "received").glob("gpu*"))
+        assert rd(original / "run.json")["config"]["plan"]["slots"] == plan["slots"]
         from plan9 import slots
 
         assert policy["approval"]["lr_search"] and not policy["approval"]["main_runs"]
