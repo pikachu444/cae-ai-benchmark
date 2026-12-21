@@ -163,8 +163,15 @@ def check():
         better["relative_pct"],
         better["rmse_mm"],
     )
-    assert len(rows(LATE / "validation.csv")) == 64
-    for row, trial in zip(rows(LATE / "validation.csv"), entries + [ref], strict=True):
+    # CSV uses receipt order (CPU recovery last within the first six).
+    csv_rows = rows(LATE / "validation.csv")
+    by_id = {row["id"]: row for row in csv_rows}
+    assert len(csv_rows) == len(by_id) == 64
+    assert set(by_id) == {trial["spec"]["id"] for trial in entries + [ref]}
+    for trial in entries + [ref]:
+        row = by_id[trial["spec"]["id"]]
+        assert row["session"] == trial["session"]
+        assert all(row[k] == str(v) for k, v in trial["spec"].items())
         assert (
             row["id"] == trial["spec"]["id"]
             and row["config_sha256"] == trial["config_sha256"]
