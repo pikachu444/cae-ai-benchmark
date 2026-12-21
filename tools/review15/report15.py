@@ -86,6 +86,18 @@ def publish(folder):
         counts = [int(r["training_count"]) for r in entries
                   if r["model"] == "matched_mean" and r["ex"] == ex]
         assert (min(counts), max(counts)) == (low, high)
+    assert cert["complete"] == (folder.name == "scored")
+    if cert["complete"]:
+        assert done == 21 and len(entries) == 340
+    fixed = OUT / "nominal_clock.csv"
+    assert sha(fixed) == rd(OUT / "nominal_clock.json")["details"]
+    clock = rows(fixed)
+    observed = {(r["id"], r["model"]): float(r["relative_pct"]) for r in entries
+                if r["model"].startswith("lite-")}
+    assert len(observed) == len(clock) == 68
+    for row in clock:
+        assert observed.pop((row["id"], row["model"])) == float(row["observed_pct"])
+    jitter = max(abs(float(r["difference_pp"])) for r in clock)
     peak = max(
         (r for r in entries if r.get("delta_pp")), key=lambda r: float(r["delta_pp"])
     )
@@ -97,6 +109,7 @@ def publish(folder):
         "- (c) 강체를 제외한 요소 연결 절점과 부품 번호에서 따로 계산한 마스크가 34건 모두 같습니다. E03은 충돌체와 지지대 2·3·4를 제외합니다. E07·E10은 2번을 제외합니다.",
         f"- (d) 제출 커밋 {first[:7]}·{second[:7]}의 코드 묶음 {len(left)}개 파일과 데이터 묶음이 같습니다. dynamic10.Dynamic.validation에서 설계별 변위 상대 L2와 성분 RMSE를 계산하고 runner10.train에서 설계별 같은 가중치로 평균했습니다. 공통 스크립트가 원래 분모와 성분 수를 대조했습니다.",
         "- (e) Crashtral의 검증 정답 누출 증거는 없습니다. 정답을 빈 사전으로 바꿔 추론했습니다. 초기 형상에서 패치와 접촉 거리를 재생성했습니다. 시간별 평균·스케일은 학습 정답으로 계산하며, 학습 265건으로 다시 계산한 네 통계가 저장값과 정확히 같습니다. 스케일은 회전 복원에도 쓰입니다.",
+        f"- 실제 해석 시각까지 제외하고 초기 입력과 미리 정한 2 ms 질의 시각만 사용한 Crashtral 대조 68건에서 설계별 상대 L2 변화는 최대 {jitter:.6f}%p입니다.",
         f"- (f) 변위는 mm입니다. Crashtral은 시점별 변위 역변환, 직접 예측 4종은 위치 역변환 후 초기 좌표 차감, MGN-AR은 초기 좌표 대비 변화에 길이 배율을 곱합니다. 변위·위치 왕복 최대 오차는 {max(float(r[k]) for r in data for k in ('roundtrip_crashtral_mm', 'roundtrip_position_mm')):.7f} mm입니다.",
         "- (g) 0 예측의 상대 L2는 세 예제 모두 100%입니다. 평균 기준선은 예제별 학습 변형체 절점들의 시점별 평균 변위 벡터를 모든 절점에 적용했습니다. 절점별 평균은 부품 번호와 변형체의 요소 연결 순서까지 같은 학습 설계에 한정합니다. 설계당 E03 1~5건, E07 96건, E10 56건으로 계산해 E03의 표본이 작습니다.",
         "- 입력 차이 때문에 아래 표는 구현 검산에만 사용합니다. Crashtral은 초기 속도·간격, MGN-AR은 초기 속도를 받습니다. 직접 예측 4종에는 속도가 명시되지 않고 동적 GeoTransolver에는 두께도 명시되지 않습니다. 검증 34건에서 이들 4종의 입력 텐서가 학습 설계와 완전히 일치하는 사례는 없습니다. 입력 차이가 성능 격차에 얼마나 기여했는지는 분리되지 않았습니다.",
@@ -139,6 +152,10 @@ def publish(folder):
         "",
         f"근거는 Phase01/v2/out/review15/{folder.name}/summary.csv, cases.csv, original.csv와 *_inputs.json입니다. 총합 기준 지표와 프레임·마스크 해시도 함께 저장했습니다. 갱신 {cert['checked']}.",
     ]
+    lines.extend([
+        "시각 대조 근거는 out/review15/nominal_clock.csv입니다. 원본과 일치하는 T4 예측장 비교는 원본 부재로 불가능합니다.",
+        "후속 비교에서는 같은 초기 조건과 시간 격자를 사용하고 검증 시 예측장을 함께 보관해야 합니다. 이번 검산에서 본학습 코드는 변경하지 않았습니다.",
+    ])
     target = V / "out/status00-!0015.md"
     tmp = target.with_suffix(".partial")
     tmp.write_text("\n".join(lines) + "\n")
@@ -151,6 +168,7 @@ def publish(folder):
             commit=commit(),
             at=now(),
             scores=sha(folder / "receipt.json"),
+            nominal=sha(fixed),
             source=left,
             first=first,
             second=second,
