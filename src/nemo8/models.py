@@ -11,12 +11,20 @@ from l2_core import fix_fig_axes
 class CrashReference(nn.Module):
     """R rollout.py 103–122, 192–244, 393–505. A single FE design per call."""
 
-    def __init__(self, name, future=None, *, bounds=None, upstream_axis=False):
+    def __init__(self, name, future=None, *, bounds=None, upstream_axis=False, design_channels=0):
         super().__init__()
         self.name = name
         self.recipe = preset(name, future)
         self.horizon = self.recipe["future"]
         opts = self.recipe["kwargs"].copy()
+        self.design_channels = design_channels
+        if design_channels:
+            # Adaptation. Replace thickness or query time by normalized design/material fields.
+            key = {"meshgraphnet": "input_dim_nodes", "transolver": "functional_dim",
+                   "geotransolver": "functional_dim", "figconvunet": "in_channels"}[name]
+            opts[key] = 3 + design_channels
+            if name in ("geotransolver", "transolver"):
+                opts["activation_checkpointing"] = True
         with physicsnemo_scatter():
             if name == "meshgraphnet":
                 from physicsnemo.models.meshgraphnet import MeshGraphNet
@@ -63,10 +71,16 @@ class CrashReference(nn.Module):
         edge_attr=None,
         frame=None,
         global_features=None,
+        design=None,
     ):
         """Coordinates [N,3] are already standardized. No target frame enters the model."""
         if x.ndim != 2 or x.shape[1] != 3:
             raise ValueError("expected xyz")
+        if self.design_channels:
+            if design is None or design.shape != (len(x), self.design_channels):
+                raise ValueError("missing material or design")
+        elif design is not None:
+            raise ValueError("base recipe")
         if self.recipe["mode"] == "tc":
             if self.name == "geo_bumper":
                 if global_features is None or global_features.shape != (3,):
@@ -76,7 +90,7 @@ class CrashReference(nn.Module):
             time = x.new_full((len(x), 1), future_label(frame, self.horizon))
             geometry = x.unsqueeze(0)
             raw = self.net(
-                local_embedding=torch.cat((x, time), -1)[None],
+                local_embedding=torch.cat((x, time if design is None else design), -1)[None],
                 geometry=geometry,
                 local_positions=geometry,
                 global_embedding=None
@@ -86,9 +100,9 @@ class CrashReference(nn.Module):
             return torch.cat((x.float() + raw[:, :3].float(), raw[:, 3:]), -1)
         if frame is not None or global_features is not None:
             raise ValueError("one-shot inputs")
-        if thickness is None or thickness.shape != (len(x), 1):
+        if design is None and (thickness is None or thickness.shape != (len(x), 1)):
             raise ValueError("one normalized nodal thickness")
-        feat = torch.cat([x, thickness], 1)
+        feat = torch.cat([x, thickness if design is None else design], 1)
         if self.name == "meshgraphnet":
             from torch_geometric.data import Data
 
