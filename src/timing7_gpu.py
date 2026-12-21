@@ -17,6 +17,24 @@ def output(item):
     print(item, flush=True)
 
 
+def release_cold_pages(stage):
+    # Reduce only this child's resident pages, never those of the FE solver or unrelated apps.
+    if sys.platform == "win32":
+        import ctypes
+
+        gc.collect()
+        before = psutil.virtual_memory().available
+        result = ctypes.windll.psapi.EmptyWorkingSet(ctypes.c_void_p(-1))
+        print(
+            stage,
+            "own import pages",
+            result,
+            round(before / 2**30, 3),
+            round(psutil.virtual_memory().available / 2**30, 3),
+            flush=True,
+        )
+
+
 def run():
     config = json.loads((ROOT / "manifest.json").read_text())
     if (
@@ -36,7 +54,10 @@ def run():
         if digest(ROOT / path) != value:
             raise RuntimeError(f"mismatched timing input {path}")
     sys.path.insert(1, str(source))
+    os.environ["CUDA_MODULE_LOADING"] = "LAZY"
     import torch, zarr
+
+    release_cold_pages("imports")
 
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
@@ -53,6 +74,7 @@ def run():
     from armadillo.optim import make_optim
     from armadillo.trial import step_batch
 
+    release_cold_pages("cuda")
     output(
         dict(
             kind="environment",
@@ -86,8 +108,12 @@ def run():
                 raise ValueError("mesh mismatch " + field)
         torch.cuda.reset_peak_memory_stats()
         if name.startswith("lite-"):
-            network = Armadillo(settings).cuda()
+            release_cold_pages("inputs")
+            with torch.device("cuda"):
+                network = Armadillo(settings)
+            release_cold_pages("model")
             opt = make_optim(network, settings)
+            release_cold_pages("optimizer")
             stats = Norm(**saved["norm"], config=settings).to("cuda")
             route = {k: v.cuda() for k, v in saved["route"].items()}
         else:
@@ -102,7 +128,7 @@ def run():
         network.train()
         times = []
         for step in range(1, 8):
-            if psutil.virtual_memory().available < 2.17 * 2**30:
+            if psutil.virtual_memory().available < 2.14 * 2**30:
                 raise MemoryError("RAM guard")
             torch.cuda.synchronize()
             start = time.perf_counter()

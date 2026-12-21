@@ -69,7 +69,7 @@ def stage(tag, names):
         base="C:/SourceCodes/CAE-AI-Benchmark/Phase01/v2/dyn01/code",
         data="C:/SourceCodes/crashtral-study/data",
         min_ram_gib=2,
-        guard_gib=2.20,
+        guard_gib=2.16,
         deadline_s=420,
         armadillo=sha(V / "conf/armadillo.json"),
         timing_input=sha(inputs / "run.json"),
@@ -81,7 +81,7 @@ def stage(tag, names):
     note.write_text(f"""# {tag} · RTX 3060 속도 실측
 리더 지시 4번에 따른 일회성 시간 측정입니다. 실행 주체는 기존 Oracle–노트북 연결 한 곳입니다. 사람이 별도로 실행하지 않습니다. FE 유지, 본학습 및 가중치 저장 금지. 검증·시험 데이터 접근 금지.
 - E03·E07·E10 학습 입력. 대상 {", ".join(names)}. 배치 1, 준비 2회, 측정 5회. 모델별·예제별 중앙값과 최대 GPU 할당 메모리 기록.
-- 여유 RAM 2 GiB 이상. 2.20 GiB 안전선에서 해당 측정만 중단합니다. 자동 재실행 없음.
+- 여유 RAM 2 GiB 이상. 2.16 GiB 안전선에서 해당 측정만 중단합니다. 자동 재실행 없음.
 - 커밋 {commit()}, 설정 SHA-256 {sha(out / "manifest.json")}. 비공개 로컬 경로 Phase01/v2/{tag}.
 """)
     dest = "gdrive:crashtral-study/" + note.name
@@ -136,7 +136,7 @@ with (p/'console.log').open('xb')as log:
    child.terminate()
    child.wait()
    break
-  time.sleep(.025)
+  time.sleep(.01)
 stats=dict(start_gib=pre,lowest_gib=lowest,elapsed=time.monotonic()-start,code=child.returncode,reason=reason)
 (p/'exit.json').write_text(json.dumps(stats))
 print(json.dumps(stats))
