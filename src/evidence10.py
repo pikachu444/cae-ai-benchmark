@@ -75,9 +75,41 @@ def diagnosis(tag):
     return dict(spec=spec, summary=summary, frames=frames)
 
 
+def paired_summary(ex, rate):
+    import random
+
+    tag = f"meshgraphnet_ar-{ex}-w1-0"
+    run = diagnosis(tag)
+    assert run["spec"]["rate"] == rate
+    data = R / "ar" / tag
+    metadata = rd(data / "run.json")["config"]
+    assert metadata["weights"] == sha(LR.parent / "received" / (tag + ".pt"))
+    assert metadata["receipt"] == sha(LR.parent / "received" / (tag + ".json"))
+    cases = [
+        rd(data / (k + ".json"))
+        for k in rd(V / "out/review9/prepared" / (ex + ".json"))["val"]
+    ]
+    model = run["summary"]
+    assert model["max_replay_delta_pp"] < 0.01 and model["cases"] == len(cases)
+    delta = [c["roll"]["rel_pct"] - c["one"]["rel_pct"] for c in cases]
+    gen = random.Random(7842)
+    means = sorted(
+        statistics.mean(gen.choices(delta, k=len(cases))) for _ in range(5000)
+    )
+    run.update(
+        delta_pp=statistics.mean(delta),
+        ci95_pp=[means[124], means[4874]],
+        larger=sum(t > 0 for t in delta),
+    )
+    reference = rd(LR.parent / "received" / (tag + ".json"))
+    assert abs(reference["relative_pct"] - model["roll"]["rel_pct"]) < 0.01
+    return run
+
+
 def summary():
     first = R / slug("bend")
-    times = starts(first)
+    history = starts(first)
+    times = {k: history[k] for k in ("queued", "running", "slot0", "slot1")}
     assert all(k in times for k in ("queued", "running", "slot0", "slot1"))
     fmt = lambda stamp: stamp.strftime("%m/%d %H:%M:%S")
     roster = rd(R / "roster.json")
@@ -87,6 +119,8 @@ def summary():
     quota = rd(first / "before.json")
     sims = [estimate(roster, quota, times["queued"], rate=x) for x in (1.0, 1.2)]
     models = examine()
+    selected_ar = roster["rates"]["meshgraphnet_ar"]
+    diagnostics = {ex: paired_summary(ex, selected_ar) for ex in EXAMPLES}
     d = diagnosis("baseline")
     b = d["summary"]
     left = rd(LR.parent / "before.json")
@@ -159,7 +193,31 @@ def summary():
             "",
         ]
     )
+    rows_ar = [
+        "### 확정 학습률에서의 2 ms 자기회귀 진단",
+        "",
+        f"시드 41, LR {selected_ar:.3g}, 800회 검증 체크포인트다. 각 설계의 궤적 상대 L2와 성분 RMSE를 각각 구하고 설계마다 같은 비중을 줬다. 차이는 전개에서 한 단계를 뺀 값이다. 설계별로 짝을 유지한 부트스트랩 5,000회(시드 7842)로 차이의 95% 구간을 계산했다. 학습 시드나 LR 선택의 불확실성은 포함하지 않는다.",
+        "",
+        "|예제|검증 건수|한 단계 % / mm|전개 % / mm|차이 %p [95% CI]|첫 2 ms 오차 %|전개 오차가 더 큰 건수|",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for ex, run in diagnostics.items():
+        m = run["summary"]
+        lo, hi = run["ci95_pp"]
+        rows_ar.append(
+            f"|{ex}|{m['cases']}|{m['one']['rel_pct']:.3f} / {m['one']['rmse_mm']:.3f}|{m['roll']['rel_pct']:.3f} / {m['roll']['rmse_mm']:.3f}|{run['delta_pp']:.3f} [{lo:.3f}, {hi:.3f}]|{run['frames'][0]['teacher_rel_pct']:.3f}|{run['larger']}|"
+        )
+    rows_ar.extend(
+        [
+            "",
+            "검증 근거는 out/review10/ar/meshgraphnet_ar-E*-w1-0/ 및 out/review10/audit/*_selected.csv다. 아래 E10의 9차 결과는 다른 LR에서 재생한 진단이다.",
+            "",
+        ]
+    )
+    at = items.index("### MGN-AR 초기 충돌과 전개 오차")
+    items[at:at] = rows_ar
     return "\n".join(items) + "\n", dict(
+        diagnostics=diagnostics,
         selection=models,
         ar=d,
         forecast=sims,
@@ -175,6 +233,8 @@ if __name__ == "__main__":
         record(folder, dict(policy=sha(P), roster=sha(R / "roster.json"), lr=sha(LR)))
         table(folder / "rates.csv", result["selection"])
         table(folder / "E10_2ms.csv", result["ar"]["frames"])
+        for ex, diag in result["diagnostics"].items():
+            table(folder / (ex + "_selected.csv"), diag["frames"])
         dump(folder / "report.json", result)
         (folder / "evidence.md").write_text(body)
     else:
