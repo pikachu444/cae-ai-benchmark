@@ -109,5 +109,20 @@
     "E04": 3,
     "E08": 3
   },
-  "seed_priority": "one seed coverage first. Additional E02/E06/E10 seeds deferred before reducing cap."
+  "seed_priority": "one seed coverage first. Additional E02/E06/E10 seeds deferred before reducing cap.",
+  "mirror_axes": {
+    "E03": 1,
+    "E04": 1,
+    "E08": 1
+  },
+  "loss_validation_approved": false,
+  "implementation": {
+    "crashtral_s": "armadillo.trial.run",
+    "crashtral_m": "armadillo.trial.run"
+  },
+  "superseded": [
+    "src/fit.py",
+    "src/fit_l2.py"
+  ],
+  "pilot_gate": "all families, representative validation only; no approved LR before audit"
 }

@@ -32,7 +32,7 @@ def render(dst,verified):
  j=json.loads(raw);f=rd(dest/'facts.json')
  j['meta'].update(date=dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%Y-%m-%d'),version='v2 · 검산 자료',preview='기준해와 분할을 확인한 결과만 표시합니다. 빈칸은 미측정 또는 미검증입니다.')
  j['summary']['lead']=['연구1은 해석 조건에 따른 예측력을, 연구2는 형상 변화에 대한 일반화를 비교합니다.','상용 HiDeNN-AI의 측정값은 없습니다.']
- j['training']=[['배치 크기','동적 4'],['학습률','E04·E08 검증 후 모델별 고정'],['학습 예산','동적 최대 4,800 step'],['조기 종료','준비 200 step 뒤 최소 1,600 step, 인내 8회'],['체크포인트 선택','검증 변형체 상대 L2'],['시드','기본 41, E02·E06·E10은 73·103 추가'],['학습 장비','Kaggle T4 및 RTX 3060']]
+ j['training']=[['배치 크기','동적 4'],['학습률','전 동적 신경망 E04·E08 검증, 3개 후보 각 1,600 step'],['학습 예산','동적 최대 40,000 step, 수렴 우선, 감사 중 실행 보류'],['조기 종료','준비 30 step 뒤 최소 1,600 step, 인내 8회'],['체크포인트 선택','검증 변형체 상대 L2'],['시드','선행 E04·E08 직접 예측은 3시드 배정, 나머지 1시드, E02·E06·E10은 3시드 예정'],['학습 장비','Kaggle T4 및 RTX 3060']]
  j['conclusions']=[];j['limits']=['C-HiDeNN과 HiDeNN-TD는 자체 구현입니다.','연구2의 구조 제외 시험은 예제당 4개 설계입니다.']
  j['repro']=['집계 코드 '+commit(),'분할 '+sha(V/'conf/index.csv'),'연구2 분할 '+sha(B/'conf/split.csv')]
  j['s1']['sub']='연구1 동적과 정적 결과를 분리합니다.'

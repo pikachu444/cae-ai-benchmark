@@ -1,7 +1,7 @@
 from context import *
 from collections import Counter
 import re
-B=P(os.environ['B']);templates=V/'run/leader/templates';dest=V/'out/draft'
+B=P(os.environ['B']);templates=V/'run/leader/templates';dest=V/'out/draft_audit'
 md=templates/'REPORT_v2_template.md';html=templates/'CAE_report_v2_template.html'
 marker='<script id="report-data" type="application/json">'
 data=json.loads(html.read_text().rsplit(marker,1)[1].split('</script>')[0])
@@ -47,10 +47,10 @@ def build():
  swap('{작성일}','2026-12-21 · 확정 사실 사본')
  swap('{데이터·코드 버전}','v2, 분할 '+sha(V/'conf/index.csv')[:12])
  swap('{데이터·코드 버전}','geometry_v2, 분할 '+sha(B/'conf/split.csv')[:12])
- swap(next(l for l in s.splitlines()if l.startswith('{핵심 결과')),'이 사본은 설계와 입력 범위, 고정 분할을 확인하는 용도입니다. 성능과 순위는 아직 기입하지 않았습니다. 연구1의 E05와 정적 예제에도 일부 형상 치수 변화가 있습니다. 연구2에서는 구조 자체를 학습에서 제외한 시험까지 구분합니다. 아래의 완료형 문장은 원본 틀의 고정 문구입니다.')
+ swap(next(l for l in s.splitlines()if l.startswith('{핵심 결과')),'2026-12-21 학습은 감사로 보류 중입니다. 학습 조건은 개정 예정안입니다. 이 사본은 설계와 입력 범위, 고정 분할을 확인하는 용도입니다. 성능과 순위는 아직 기입하지 않았습니다. 연구1의 E05와 정적 예제에도 일부 형상 치수 변화가 있습니다. 연구2에서는 구조 자체를 학습에서 제외한 시험까지 구분합니다. 아래의 완료형 문장은 원본 틀의 고정 문구입니다.')
  swap(next(l[l.index('{E9의'):] for l in s.splitlines() if '{E9의' in l),'E9는 h=1.6 mm 메시에서 기하 비선형을 적용해 새 기준해를 계산 중입니다.')
  swap('{경로}','Phase01/v2/conf/index.csv 및 Phase02/geometry_v2/conf/split.csv')
- for k,v in [('{모델별 고정값}','연구1 동적 4'),('{대표 예제 {n}개에서 탐색 후 모델별 고정값}','직접 예측 모델은 E04·E08 두 예제에서만 탐색 후 고정, MGN-AR은 0.0002'),('{optimizer step 또는 처리 표본 수}','최대 4,800 step'),('{warmup 이후 patience, 최소 step}','200 step 준비 후 200 step마다 검증, 인내 8회, 최소 1,600 step'),('{전 조합 1개 + 예제 {n}개에서 3개}','기본 41, E02·E06·E10은 41·73·103'),('{Kaggle T4 / RTX 3060 배정 기준}','Kaggle T4와 RTX 3060, conf/primary.csv 참조'),('{0.5}','0.5'),('{통일 조건}','고정 배치와 step 예산'),('{조치}','회전 출력 0.01배, 최소 step과 변형체 지표 적용'),('{NLGEOM 결과}','h=1.6 mm, NLGEOM 재계산 중'),('{예: C-HiDeNN·HiDeNN-TD는 자체 구현이며 상용 HiDeNN-AI와 다를 수 있다.}','C-HiDeNN과 HiDeNN-TD는 자체 구현입니다. 상용 HiDeNN-AI 실측은 없습니다.'),('{예: 연구2의 형상 변화는 {범위}에 한정된다.}','현재 연구2의 고정 분할은 01·02·09 세 예제에 한정됩니다.'),('{예: 시험 케이스 수가 예제당 {n}건으로 신뢰구간이 넓다.}','미학습 구조 시험은 예제별 네 설계입니다. 구조 전체를 한 번씩 순환하는 교차검증은 수행하지 않았습니다.')]:swap(k,v)
+ for k,v in [('{모델별 고정값}','연구1 동적 4'),('{대표 예제 {n}개에서 탐색 후 모델별 고정값}','모든 동적 신경망은 E04·E08에서 동일한 3개 후보로 각 1,600 step 탐색 예정'),('{optimizer step 또는 처리 표본 수}','최대 40,000 step, 수렴 우선, 감사 중 실행 보류'),('{warmup 이후 patience, 최소 step}','30 step 준비 후 200 step마다 검증, 인내 8회, 최소 1,600 step'),('{전 조합 1개 + 예제 {n}개에서 3개}','선행 E04·E08 직접 예측은 3시드 배정, Crashtral 3시드 검산. 나머지 기본 1시드, E02·E06·E10은 3시드 예정'),('{Kaggle T4 / RTX 3060 배정 기준}','Kaggle T4와 RTX 3060, conf/primary.csv 참조'),('{0.5}','0.5'),('{통일 조건}','고정 배치와 step 예산'),('{조치}','0.01배는 선행 대조용. 감사판은 물리 길이로 회전각 정규화'),('{NLGEOM 결과}','h=1.6 mm, NLGEOM 재계산 중'),('{예: C-HiDeNN·HiDeNN-TD는 자체 구현이며 상용 HiDeNN-AI와 다를 수 있다.}','C-HiDeNN과 HiDeNN-TD는 자체 구현입니다. 상용 HiDeNN-AI 실측은 없습니다.'),('{예: 연구2의 형상 변화는 {범위}에 한정된다.}','현재 연구2의 고정 분할은 01·02·09 세 예제에 한정됩니다.'),('{예: 시험 케이스 수가 예제당 {n}건으로 신뢰구간이 넓다.}','미학습 구조 시험은 예제별 네 설계입니다. 구조 전체를 한 번씩 순환하는 교차검증은 수행하지 않았습니다.')]:swap(k,v)
  swap('{n} 시드, 신뢰구간','1 또는 3 시드, 신뢰구간')
  def ns(t):return '학습 %d · 검증 %d · 시험 %d건.'%tuple(t)
  for e in ['E01','E02']:swap('학습 {n} · 검증 {n} · 시험 {n}건.',ns(f[e]['counts']))
