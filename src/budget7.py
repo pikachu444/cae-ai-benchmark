@@ -16,7 +16,7 @@ def slots(policy):
     trials = []
     for track, spec in policy["scope"].items():
         for example in spec["cases"]:
-            dynamic = track == LAB or (track == "p2" and example in ("01", "02"))
+            dynamic = track == LAB or (track in ("p2", "p2_collision") and example in ("01", "02"))
             models = DYNAMIC if dynamic else SHARED
             if len(models) > spec["networks"]:
                 raise ValueError("scope conflicts with roster")
