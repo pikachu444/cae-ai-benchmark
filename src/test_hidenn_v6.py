@@ -1,4 +1,4 @@
-"""C3/C4, T3/T4/T6 synthetic regression suite. No unseen design or real solver run."""
+"""C3/C4, T4/T5/T6 synthetic regression suite. No unseen design or real solver run."""
 
 import tempfile
 import unittest

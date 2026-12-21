@@ -55,6 +55,13 @@ def verify(example, config, complete=False):
     cases = rows(folder / f"val_{step}.csv")
     ids = rd(ROOT / "input" / (example + ".json"))["val"]
     assert len(cases) == 2 * len(ids)
+    return endpoint(cases, ids, example)
+
+
+def endpoint(cases, ids, example):
+    """Appendix E. Pair complete validation trajectories, never individual frames or nodes."""
+    assert len(cases) == 2 * len(ids) and len(set(ids)) == len(ids)
+    summary = []
     scores = {
         arm: {entry["case"]: entry for entry in cases if entry["arm"] == arm}
         for arm in ("three", "five")
@@ -69,16 +76,22 @@ def verify(example, config, complete=False):
         assert np.isfinite(values).all()
         delta = values[1] - values[0]
         bootstrap = np.random.default_rng(41).choice(delta, (10000, len(ids))).mean(1)
-        print(
-            example,
-            metric,
-            "three, five",
-            values.mean(1),
-            "five minus three",
-            delta.mean(),
-            "paired validation 95% interval",
-            np.quantile(bootstrap, [0.025, 0.975]),
+        low, high = np.quantile(bootstrap, [0.025, 0.975])
+        three, five = values.mean(1)
+        summary.append(
+            dict(
+                example=example,
+                n=len(ids),
+                metric=metric,
+                three=float(three),
+                five=float(five),
+                delta=float(delta.mean()),
+                lo=float(low),
+                hi=float(high),
+            )
         )
+    print(summary)
+    return summary
 
 
 if __name__ == "__main__":
