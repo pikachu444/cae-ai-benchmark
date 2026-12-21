@@ -1,3 +1,6 @@
+> **이 저장소는 [cae-ai-benchmark](https://github.com/pikachu444/cae-ai-benchmark/tree/v1-crashbench)의 `v1-crashbench` 브랜치로 옮겼습니다.** 1차 결과는 2026-12-21 원문 충실도 감사 후 철회했습니다.
+> 현재: Crashtral 구현 [crashtral](https://github.com/pikachu444/crashtral) · HiDeNN-AI [hidenn-ai](https://github.com/pikachu444/hidenn-ai) · 비교 [cae-ai-benchmark](https://github.com/pikachu444/cae-ai-benchmark)
+
 # crashbench
 
 A small, reproducible benchmark for **learned crash-dynamics surrogates** on thin-walled shell structures.
