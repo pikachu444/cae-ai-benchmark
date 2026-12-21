@@ -189,7 +189,7 @@ job=m['plan']['jobs'][idx]['id']
 assert not (p/job).exists() and not (p/(job+'.pt')).exists()
 with (p/(job+'.once')).open('x') as f:json.dump(dict(start=time.time(),manifest=expected),f)
 with (p/(job+'.log')).open('xb') as log:
- proc=subprocess.Popen([sys.executable,'-Bu',str(p/'worker_pc.py'),str(idx),expected],cwd=p,
+ proc=subprocess.Popen([sys.executable,'-X','utf8','-Bu',str(p/'worker_pc.py'),str(idx),expected],cwd=p,
    env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','OMP_NUM_THREADS':'1','OPENBLAS_NUM_THREADS':'1',
    'MKL_NUM_THREADS':'1','WANDB_DISABLED':'true','CUDA_MODULE_LOADING':'LAZY','CUDA_VISIBLE_DEVICES':'0'},
    stdout=log,stderr=subprocess.STDOUT)
@@ -273,7 +273,7 @@ print(json.dumps({n:sha(p/n) for n in [j+'.json',j+'.pt',j+'/identity.json',j+'/
     )
 
 
-def run():
+def run(existing=False):
     digest = sha(ROOT / "manifest.json")
     assert rd(ROOT / "app_ready.json")["manifest"] == digest
     msg = rd(ROOT / "manifest.json")
@@ -283,7 +283,14 @@ def run():
         json.dump(
             dict(at=now(), commit=commit(), sha=sha(__file__), manifest=digest), f
         )
-    reserve()
+    if not existing:
+        reserve()
+    else:
+        assert (
+            allowed()
+            and plan["encoding"] == "utf8"
+            and (ROOT / "failure_before_update.json").exists()
+        )
     records = []
     for i, spec in enumerate(plan["jobs"]):
         state = heartbeat(plan["run_id"])
