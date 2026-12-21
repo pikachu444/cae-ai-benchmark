@@ -11,7 +11,7 @@ from l2_core import fix_fig_axes
 class CrashReference(nn.Module):
     """R rollout.py 103–122, 192–244, 393–505. A single FE design per call."""
 
-    def __init__(self, name, future=None):
+    def __init__(self, name, future=None, *, bounds=None, upstream_axis=False):
         super().__init__()
         self.name = name
         self.recipe = preset(name, future)
@@ -34,14 +34,35 @@ class CrashReference(nn.Module):
                 from physicsnemo.models.figconvnet import FIGConvUNet
 
                 opts["resolution_memory_format_pairs"] = [
-                    (layout, tuple(shape)) for layout, shape in opts["resolution_memory_format_pairs"]
+                    (layout, tuple(shape))
+                    for layout, shape in opts["resolution_memory_format_pairs"]
                 ]
-                self.net = fix_fig_axes(FIGConvUNet(**opts))
+                if bounds is not None:
+                    if (
+                        set(bounds) != {"aabb_min", "aabb_max"}
+                        or not all(len(bounds[k]) == 3 for k in bounds)
+                        or not (
+                            torch.as_tensor(bounds["aabb_max"])
+                            > torch.as_tensor(bounds["aabb_min"])
+                        ).all()
+                    ):
+                        raise ValueError("invalid train bounds")
+                    opts.update(bounds)
+                self.upstream_axis = upstream_axis
+                self.net = fix_fig_axes(
+                    FIGConvUNet(**opts), upstream_axis=upstream_axis
+                )
             else:
                 raise ValueError(name)
 
     def forward(
-        self, x, thickness=None, edge_index=None, edge_attr=None, frame=None, global_features=None
+        self,
+        x,
+        thickness=None,
+        edge_index=None,
+        edge_attr=None,
+        frame=None,
+        global_features=None,
     ):
         """Coordinates [N,3] are already standardized. No target frame enters the model."""
         if x.ndim != 2 or x.shape[1] != 3:
@@ -58,7 +79,9 @@ class CrashReference(nn.Module):
                 local_embedding=torch.cat((x, time), -1)[None],
                 geometry=geometry,
                 local_positions=geometry,
-                global_embedding=None if global_features is None else global_features[None, None],
+                global_embedding=None
+                if global_features is None
+                else global_features[None, None],
             )[0]
             return torch.cat((x.float() + raw[:, :3].float(), raw[:, 3:]), -1)
         if frame is not None or global_features is not None:
@@ -84,7 +107,11 @@ def optimizers(model, rate=None):
     lr = policy["reference_lr"] if rate is None else rate
     kwargs = dict(lr=lr, weight_decay=policy["weight_decay"])
     if model.recipe["optimizer"] == "adam":
-        return [torch.optim.Adam(model.parameters(), lr=lr, fused=next(model.parameters()).is_cuda)]
+        return [
+            torch.optim.Adam(
+                model.parameters(), lr=lr, fused=next(model.parameters()).is_cuda
+            )
+        ]
     if model.recipe["optimizer"] != "muon_adamw":
         raise ValueError("unknown recipe")
     matrices = [p for p in model.parameters() if p.requires_grad and p.ndim == 2]
@@ -98,4 +125,7 @@ def optimizers(model, rate=None):
 def recipe_schedulers(optimizers, epochs=10000):
     """R train.py:528–545. Epoch schedule kept separate from fixed-N project budgeting."""
     final = json.loads(SETTINGS.read_text())["end_lr"]
-    return [torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=final) for opt in optimizers]
+    return [
+        torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=final)
+        for opt in optimizers
+    ]
