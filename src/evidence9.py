@@ -163,6 +163,32 @@ def check():
         better["relative_pct"],
         better["rmse_mm"],
     )
+    # Paired design-level resampling. This conditional comparison after selecting
+    # the rate does not estimate random initialization or selection uncertainty.
+    import numpy as np
+
+    assert [r["id"] for r in better["validation"]] == [
+        r["id"] for r in ref["validation"]
+    ]
+    ix = np.random.default_rng(7842).integers(15, size=(5000, 15))
+    for metric in ("rel_pct", "rmse_mm"):
+        delta = np.array(
+            [
+                new[metric] - old[metric]
+                for new, old in zip(
+                    better["validation"], ref["validation"], strict=True
+                )
+            ]
+        )
+        assert len(delta) == 15
+        print(
+            "new minus original",
+            metric,
+            delta.mean(),
+            np.quantile(delta[ix].mean(1), [0.025, 0.975]),
+            "lower",
+            int((delta < 0).sum()),
+        )
     # CSV uses receipt order (CPU recovery last within the first six).
     csv_rows = rows(LATE / "validation.csv")
     by_id = {row["id"]: row for row in csv_rows}
