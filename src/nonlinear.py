@@ -55,13 +55,9 @@ def solve(k,split):
  f=d/'job.inp'
  if not f.exists():
   cc.write_inp(f,q.nodes,q.conn_q,'C3D10',mu[3],.38,fix,dloads=dl,nlgeom=True,increments=8)
-  s=f.read_text().replace('*STATIC, DIRECT
-1.250000000000e-01, 1.0','*STATIC
-0.125,1.0,0.0001,0.25')
+  s=f.read_text().replace('*STATIC, DIRECT\n1.250000000000e-01, 1.0','*STATIC\n0.125,1.0,0.0001,0.25')
   assert 'DIRECT' not in s and 'NLGEOM' in s
-  s=s.replace('*NODE PRINT, NSET=NALL','*NODE PRINT, NSET=NALL, FREQUENCY=9999').replace('*END STEP','*NODE PRINT, NSET=FIX2,TOTALS=ONLY
-RF
-*END STEP')
+  s=s.replace('*NODE PRINT, NSET=NALL','*NODE PRINT, NSET=NALL, FREQUENCY=9999').replace('*END STEP','*NODE PRINT, NSET=FIX2,TOTALS=ONLY\nRF\n*END STEP')
   f.write_text(s);dump(d/'deck.json',dict(sha=sha(f)))
  assert sha(f)==rd(d/'deck.json')['sha']
  work=d
