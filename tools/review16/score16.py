@@ -197,4 +197,4 @@ if __name__ == "__main__":
         old(sys.argv[2])
     else:
         assert sys.argv[1].startswith("cae-v16-") and "/" not in sys.argv[1]
-        current(D / sys.argv[1])
+        current(R / sys.argv[1])

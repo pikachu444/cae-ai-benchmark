@@ -1,0 +1,21 @@
+{
+  "revision": 16,
+  "device": "Kaggle T4 x2",
+  "sessions": 1,
+  "laptop": false,
+  "examples": ["E03","E07","E10"],
+  "models": ["meshgraphnet","meshgraphnet_ar","transolver","geotransolver","figconvunet"],
+  "pilot": 800,
+  "main": 8000,
+  "batch": 1,
+  "seed": 41,
+  "score": "case_mean_displacement_relative_l2_pct",
+  "step_ms": 2,
+  "baseline": "matched_mean",
+  "pass": "lower_on_each_of_three",
+  "large_miss_ratio": 1.10,
+  "retry_lr_multipliers": [0.5, 1.0, 2.0],
+  "selection": "protocol7.select_rate",
+  "max_search_rounds": 1,
+  "stop_every": 10
+}
