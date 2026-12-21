@@ -12,7 +12,9 @@ def contact_edges(world, structural, radius):
     """§3.1 Fig 3. Undirected radius pairs, strict cutoff, remove co-mesh pairs, emit both directions."""
     if not radius > 0:
         raise ValueError("need positive radius in position units")
-    pairs = cKDTree(world.detach().cpu().double().numpy()).query_pairs(radius, output_type="ndarray")
+    pairs = cKDTree(world.detach().cpu().double().numpy()).query_pairs(
+        radius, output_type="ndarray"
+    )
     ij = torch.as_tensor(pairs, dtype=torch.long, device=world.device).T
     if not ij.numel():
         return ij.contiguous()
@@ -54,7 +56,9 @@ def derivative_loss(pred, truth, normal, free):
 def operators(reference, world, structural, radius):
     """§3.1 relative vectors and magnitudes. Topology is rebuilt from current, never future, positions."""
     edges = contact_edges(world, structural, radius)
-    mesh_attr = torch.cat([relative(reference, structural), relative(world, structural)], -1)
+    mesh_attr = torch.cat(
+        [relative(reference, structural), relative(world, structural)], -1
+    )
     return edges, mesh_attr, relative(world, edges)
 
 
@@ -65,15 +69,21 @@ def fit_statistics(records, recipe, split):
     values = {k: [] for k in ("mesh", "world", "output", "velocity")}
     for r in records:
         cur = r["current"]
-        _, mesh, world = operators(r["reference"], cur, r["structural"], recipe["radius"])
+        _, mesh, world = operators(
+            r["reference"], cur, r["structural"], recipe["radius"]
+        )
         values["mesh"].append(mesh)
         if len(world):
             values["world"].append(world)
         values["velocity"].append(cur - r["previous"])
-        values["output"].append(targets(r["previous"], cur, r["future"], r.get("vm"))[r["normal"]])
+        values["output"].append(
+            targets(r["previous"], cur, r["future"], r.get("vm"))[r["normal"]]
+        )
     if not values["world"]:
         raise ValueError("need calibration data for contact stream")
-    return {name: moments([torch.cat(items, 0)], split) for name, items in values.items()}
+    return {
+        name: moments([torch.cat(items, 0)], split) for name, items in values.items()
+    }
 
 
 def mlp(inputs, hidden, output, norm=True):
@@ -110,14 +120,18 @@ class Message(nn.Module):
 class MultiGraph(nn.Module):
     """§3.1–3.3. Optional known motion is external prescribed data, never FE responses."""
 
-    def __init__(self, name="meshgraphnet_ar", node_types=9, kinematic=False, recipe=None):
+    def __init__(
+        self, name="meshgraphnet_ar", node_types=9, kinematic=False, recipe=None
+    ):
         super().__init__()
         self.recipe = recipe or preset(name)
         self.types = node_types
         self.kinematic = kinematic
         self.plate = self.recipe["mode"] == "plate"
         w = self.recipe["width"]
-        self.node = mlp(node_types + (0 if self.plate else 3) + 3 * int(kinematic), w, w)
+        self.node = mlp(
+            node_types + (0 if self.plate else 3) + 3 * int(kinematic), w, w
+        )
         self.mesh = mlp(8, w, w)
         self.world = mlp(4, w, w)
         self.blocks = nn.ModuleList(Message(w) for _ in range(self.recipe["depth"]))
@@ -125,7 +139,9 @@ class MultiGraph(nn.Module):
 
     def forward(self, r, stats):
         cur = r["current"]
-        contact, mesh, world = operators(r["reference"], cur, r["structural"], self.recipe["radius"])
+        contact, mesh, world = operators(
+            r["reference"], cur, r["structural"], self.recipe["radius"]
+        )
         node_type = nn.functional.one_hot(r["type"], self.types).to(cur)
         features = [node_type]
         if not self.plate:
@@ -133,17 +149,32 @@ class MultiGraph(nn.Module):
         if self.kinematic:
             features.append((r["prescribed"] - cur).masked_fill(r["free"], 0))
         latent = self.node(torch.cat(features, 1))
-        attrs = [self.mesh(standard(mesh, stats["mesh"])), self.world(standard(world, stats["world"]))]
+        attrs = [
+            self.mesh(standard(mesh, stats["mesh"])),
+            self.world(standard(world, stats["world"])),
+        ]
         for layer in self.blocks:
-            latent, attrs = layer(latent, [r["structural"], contact], attrs)
+            edges = [r["structural"], contact]
+            if self.training and self.recipe.get("checkpoint", False):
+                from torch.utils.checkpoint import checkpoint
+
+                latent, attrs = checkpoint(
+                    layer, latent, edges, attrs, use_reentrant=False
+                )
+            else:
+                latent, attrs = layer(latent, edges, attrs)
         return self.output(latent)
 
     def training_objective(self, r, stats, noise=None):
         if self.plate != ("vm" in r):
             raise ValueError("target type mismatch")
-        current, future = noisy_pair(r["current"], r["future"], r["free"], self.recipe, noise)
+        current, future = noisy_pair(
+            r["current"], r["future"], r["free"], self.recipe, noise
+        )
         pred = self(dict(r, current=current), stats)
-        y = standard(targets(r["previous"], current, future, r.get("vm")), stats["output"])
+        y = standard(
+            targets(r["previous"], current, future, r.get("vm")), stats["output"]
+        )
         return derivative_loss(pred, y, r["normal"], r["free"])
 
     def advance(self, r, stats):
