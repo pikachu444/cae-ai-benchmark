@@ -1,4 +1,7 @@
 """Generate the leader-approved seed ledger and enforce a two-design-family validation-only pilot."""
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from context import *
 import math
 from collections import Counter,defaultdict

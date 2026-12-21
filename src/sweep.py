@@ -1,4 +1,7 @@
 """Serial, one attempt per private job. Never dispatch after an uncertain result."""
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from package import *
 import collect,shutil,tarfile,traceback,zarr,numpy as np
 root=V/'out/sweep'

@@ -1,3 +1,6 @@
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from pc_link import *
 batch=sys.argv[1];x=V/'run'/batch
 assert rd(x/'smoke.json')['code']==sha(x/'code.zip')

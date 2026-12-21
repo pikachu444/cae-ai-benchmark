@@ -1,3 +1,6 @@
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from context import *
 from kaggle import api
 from kaggle.api.kaggle_api_extended import ApiGetDatasetRequest

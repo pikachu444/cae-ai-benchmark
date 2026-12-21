@@ -1,4 +1,7 @@
 """One Drive manifest for E01/E02 intervention. Read only until the P2 FE gate is satisfied."""
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from locked import *
 from pc_link import pc
 import traceback,shutil

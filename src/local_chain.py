@@ -1,3 +1,6 @@
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from package import *
 import collect,traceback,shutil
 root=V/'out/local_chain'

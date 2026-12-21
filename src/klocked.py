@@ -1,4 +1,7 @@
 """Consume the one-shot ledger. Never push if a prior attempt has unknown state."""
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from locked import *
 import shutil,base64,traceback
 groups=[(a,b,m) for a,b in [('E01','E05'),('E03','E07'),('E02','E06')]for m in ('transolver','geotransolver','figconvunet')]

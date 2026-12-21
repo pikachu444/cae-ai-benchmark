@@ -1,3 +1,6 @@
+if __name__ == '__main__':
+ from audit_hold import require_release
+ require_release()
 from package import *
 import collect,shutil,traceback
 r=V/'run/dyn02';job=V/'out/dyn02';modeltest=V/'out/neuralcheck';msg=V/'out/status07.md'

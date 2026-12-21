@@ -1,102 +1,113 @@
 {
- "base": {
-  "base": "632aeea700505799b02a6df6f476af610f9900a3",
-  "split_sha": "6da532b662f5a7515a29adc8cd39626b65e026fade190d8f6a4d758c39efc4d4",
-  "batch": 4,
-  "pilot_lr": [
-   5e-05,
-   0.0002,
-   0.0006
-  ],
-  "pilot_seed": 412,
-  "seeds": [
-   41,
-   73,
-   103
-  ],
-  "warmup": 200,
-  "cap": 4800,
-  "min_steps": 1600,
-  "every": 200,
-  "patience": 8,
-  "improve": 0.002,
-  "pilot_steps": 400,
-  "pilot_warmup": 40,
-  "val_frames": "all",
-  "selection": "case_mean_deformable_relative_l2_pct",
-  "rotation_factor": 0.01,
-  "weights": [
-   1,
-   0.1,
-   0.1
-  ],
-  "clip": 1.0,
-  "weight_decay": 0.01,
-  "cosine_floor": 0.05,
-  "devices": {
-   "PC": [
-    "E04:crashtral_s",
-    "E04:crashtral_m"
-   ],
-   "K0": [
-    "E08:crashtral_s"
-   ],
-   "K1": [
-    "E08:crashtral_m"
-   ]
+  "base": {
+    "base": "632aeea700505799b02a6df6f476af610f9900a3",
+    "split_sha": "6da532b662f5a7515a29adc8cd39626b65e026fade190d8f6a4d758c39efc4d4",
+    "batch": 4,
+    "pilot_lr": [
+      0.0001,
+      0.0003,
+      0.0009
+    ],
+    "pilot_seed": 412,
+    "warmup": 30,
+    "cap": 40000,
+    "min_steps": 1600,
+    "every": 200,
+    "patience": 8,
+    "improve": 0.002,
+    "pilot_steps": 1600,
+    "pilot_warmup": 30,
+    "val_frames": "all",
+    "selection": "case_mean_deformable_relative_l2_pct",
+    "clip": 1.0,
+    "weight_decay": 0.05,
+    "tail_spacing_ms": 0.055,
+    "pilot_examples": [
+      "E04",
+      "E08"
+    ],
+    "schedule": "warmup_stable_decay",
+    "start_factor": 0.01,
+    "decay_start": 0.5,
+    "final_factor": 0.1,
+    "search_metric": "case_mean_deformable_relative_l2_pct",
+    "stopping": "validation after warmup only, patience counts checks, min_steps, classify step_cap separately"
   },
-  "tail_spacing_ms": 0.055
- },
- "primary_seeds": {
-  "E01": [
-   41
+  "primary_seeds": {
+    "E01": [
+      41
+    ],
+    "E02": [
+      41,
+      73,
+      103
+    ],
+    "E03": [
+      41
+    ],
+    "E04": [
+      41
+    ],
+    "E05": [
+      41
+    ],
+    "E06": [
+      41,
+      73,
+      103
+    ],
+    "E07": [
+      41
+    ],
+    "E08": [
+      41
+    ],
+    "E09": [
+      41
+    ],
+    "E10": [
+      41,
+      73,
+      103
+    ]
+  },
+  "pilot_examples": [
+    "E04",
+    "E08"
   ],
-  "E02": [
-   41,
-   73,
-   103
+  "choose": "min geometric mean of val relative L2 ratios, E04 and E08. same budget for all neural models, no test access",
+  "uncertainty": "average seeds per case then paired resampling cases 5000 rng 7842",
+  "ar_intervention_examples": [
+    "E01",
+    "E02"
   ],
-  "E03": [
-   41
-  ],
-  "E04": [
-   41
-  ],
-  "E05": [
-   41
-  ],
-  "E06": [
-   41,
-   73,
-   103
-  ],
-  "E07": [
-   41
-  ],
-  "E08": [
-   41
-  ],
-  "E09": [
-   41
-  ],
-  "E10": [
-   41,
-   73,
-   103
-  ]
- },
- "pilot_examples": [
-  "E04",
-  "E08"
- ],
- "choose": "min geometric mean of validation RMSE ratios to per-example minimum",
- "uncertainty": "average seeds per case then paired resampling cases 5000 rng 7842",
- "ar_fixed_lr": 0.0002,
- "ar_intervention_examples": [
-  "E01",
-  "E02"
- ],
- "ar_noise_std": 0.01,
- "ar_pushforward": true,
- "ar_tuning_rounds": 1
+  "ar_noise_std": 0.01,
+  "ar_pushforward": true,
+  "ar_tuning_rounds": 1,
+  "hold": true,
+  "reason": "leader fidelity audit. No training dispatch. D02 not eligible for primary comparison",
+  "require_pc_ram_free_gib": 3,
+  "early_stop_target": 0.9,
+  "crashtral": {
+    "scale": "radians from per-time physical displacement scale and physical radius",
+    "optimizer": "Muon+AdamW",
+    "muon_lr_fraction_of_peak": {
+      "S": 7.5,
+      "M": 2.5
+    },
+    "loss": {
+      "disp": 1.0,
+      "res": 1.0,
+      "edge": 30.0,
+      "vm": 0.036,
+      "ps": 0.054
+    },
+    "K": 128
+  },
+  "pending_full_audit": true,
+  "prior_reports": {
+    "E04": 3,
+    "E08": 3
+  },
+  "seed_priority": "one seed coverage first. Additional E02/E06/E10 seeds deferred before reducing cap."
 }
