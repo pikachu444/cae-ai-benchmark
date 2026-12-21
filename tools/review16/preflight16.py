@@ -40,6 +40,7 @@ if __name__ == "__main__":
                 tmp + "/src",
                 str(V.parent.parent.parent / "crashtral/comparison/work/cpu"),
                 str(V.parent.parent.parent / "crashtral/comparison/work/deps"),
+                str(V.parent.parent.parent / "hidenn-study/.venv/lib/python3.12/site-packages"),
             ]
         )
         program = """
