@@ -1,7 +1,7 @@
 """One live job and one unique attempt per private v10 session. Never resubmit on ambiguity."""
 
 import fcntl, json, time, subprocess
-from operator8 import quota, reads, status, receive, OWNER, lease
+from operator8 import quota, reads, status, metadata, OWNER, lease
 from context import record, V, dump, rd, commit, now, sha
 
 ROOT = V / "out/review10"
@@ -138,3 +138,25 @@ def submit(slug, plan, policy, program, seconds, *, gpu=True, data_sources=()):
             raise TimeoutError("No confirmed endpoint. Stop lease expires.")
     receive(folder, slug)
     lock.close()
+
+
+def receive(folder, slug):
+    dest = folder / "received"
+    subprocess.run(
+        ["kaggle", "kernels", "output", OWNER + "/" + slug, "-p", str(dest)],
+        check=True,
+        timeout=1800,
+        stdout=subprocess.DEVNULL,
+    )
+    after = quota()
+    dump(folder / "after.json", after)
+    m = metadata(slug)
+    dump(folder / "remote.json", m)
+    print("remote", m, "quota", after, flush=True)
+    assert (
+        m["is_private"]
+        and m["enable_internet"]
+        and not m["enable_tpu"]
+        and m["current_version_number"] == 1
+    )
+    return dest
