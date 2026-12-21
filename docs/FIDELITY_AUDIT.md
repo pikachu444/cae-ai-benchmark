@@ -4,7 +4,7 @@
 
 ## 공식 기준과 비교 단위
 
-- R은 [NVIDIA PhysicsNeMo crash 84ffe103](https://github.com/NVIDIA/physicsnemo/tree/84ffe103a9e228335ca59987ed3674c0c2715195/examples/structural_mechanics/crash)의 모델·학습·데이터 설정과 2.3.0 구현이다. [충돌 연구](https://arxiv.org/pdf/2510.15201v3)의 사례별 실험, 원 저자의 다른 도메인, R의 기본 설정을 구분한다. 모델 YAML의 명시값과 라이브러리의 생략된 기본값까지 대조했다. 실행한 값은 `conf/nemo8.json`, `conf/decision_v9.json`, 소스 `051d278`을 따른다.
+- R은 [NVIDIA PhysicsNeMo crash 84ffe103](https://github.com/NVIDIA/physicsnemo/tree/84ffe103a9e228335ca59987ed3674c0c2715195/examples/structural_mechanics/crash)의 모델·학습·데이터 설정과 2.3.0 구현이다. [충돌 연구](https://arxiv.org/pdf/2510.15201v3)의 사례별 실험, 원 저자의 다른 도메인, R의 기본 설정을 구분한다. 모델 YAML의 명시값과 라이브러리의 생략된 기본값까지 대조했다. 실행한 값은 `conf/nemo8.json`, `conf/decision_v9.json`, 소스 `065c979`을 따른다.
 - R에는 다중 그래프 MeshGraphNet-AR 레시피가 없다. 이 항목은 [Pfaff 등 §3·표 1–3·A.2.1](https://arxiv.org/pdf/2010.03409v4)과 [DeepMind 구현](https://github.com/google-deepmind/deepmind-research/tree/f5de0ede8430809180254ee957abf36ed62579ef/meshgraphnets)을 기준으로 한 자체 구현이다. GeoTransolver AR와 구분한다.
 - R 기본 모델 4종과 MGN-AR 모두 한 설계씩 갱신한다. MGN·Transolver·FIG는 전체 미래 이력, GeoTransolver와 두 Crashtral-lite는 임의 시점, MGN-AR는 2 ms 전이 한 개를 감독한다. 갱신 수를 맞춰도 정답을 본 시점 수와 입력 정보량은 다르다.
 
@@ -72,6 +72,7 @@ E9는 입력 덱의 중간 절점 좌표를 사용했다. 출력 변위의 마�
 
 - Oracle 작업 루트는 `~/projects/CAE-AI-Benchmark/Phase01/v2`이다. 동적 원본과 분할은 `out/review9/raw/run.json`, `conf/index.csv`, 자료별 해시는 `out/review9/prepared/ready.json`에 있다. 정지 신호 인증정보는 공유하지 않는다.
 - T4 계측 커밋 `d07da8c`, `out/review9/cae-p1-ar-clock-v9/timing.csv`와 `priority.json`. 배치 1·FP32에서 예제마다 4회 준비, 16회 계측. E03·E07·E10 중앙값 0.18025·0.15199·0.44634 s/갱신. 세 값의 평균은 0.25953, 이전 6종 18칸 평균은 0.18814. 3배 미만으로 순서 유지.
-- 탐색 커밋 `051d278`. 0회에서 외부 제어 연결 오류로 정지한 최초 세션은 `out/review9/cae-p1-search-v9/received/events.jsonl`로 확인했다. 실행기 시작 전 정지, 예약 0, 실행 목록 일치 확인 후 `cae-p1-search-guard-v9` 하나로 제한했다. 각 GPU는 10회마다 또는 30초 경과 시 외부 STOP을 읽는다. 전송 오류 동안 갱신을 막고 GET만 최대 4회 시도하며 STOP·잘못된 식별자·만료 시 종료한다. 개별 실행의 설정 해시, 시작·종료, GPU와 세션 식별자, 처리한 설계 표본과 감독 시점 수를 기록한다.
-- 시험 명령은 작업 루트에서 `source env.sh` 다음 `"$py" -Bu -m unittest discover -s src -p 'test_*.py' -v`이다. TD 연결은 `src/td_product9.py`, `src/td_link9.py`와 `src/residual9.py`, 자료는 `out/review9/td/c65f83423d/E8.json`, `out/review9/td/24cad2ab51/{E9.json,resolution.json}`이다.
+- 탐색 실행기는 `065c979`이다. 제어 연결 오류 이력과 비용은 남긴다. `cae-p1-search-v9`는 시작 전 정지해 12.181초를 사용했다. `cae-p1-search-guard-v9`는 두 실행기의 첫 800회 후 제어 요청 시간 초과로 종료했다. 쿼터 761.474초, 검증 결과·가중치 0건이다. 이 두 시행은 검증 결과가 없어 선정에서 제외한다. E10 MGN-AR·GeoTransolver의 첫 후보 두 건을 동일 초기 조건으로 다시 계산한다. 실패분 1,600 갱신을 유효 50,400 갱신과 합치지 않는다.
+- `cae-p1-search-shared-v9`는 두 이전 세션의 종료 상태와 실패 파일을 확인하고 동일한 63개 후보를 한 비공개 세션에서 실행한다. 외부 STOP은 한 프로세스가 3초 간격으로 조회한다. 각 실행기는 갱신 전마다 최대 12초 유효한 권한을 확인한다. 갱신된 허가가 없으면 멈춰 기다리며 외부 조회 실패가 지속되거나 STOP이 오면 종료한다. 200회 단위로 각 GPU의 최근 체크포인트를 교체한다. 800회 시점에도 검증 전에 보관한다. 최종 산출물에는 개별 실행의 설정 해시, 시작·종료, 세션 식별자, 처리한 설계 표본과 감독 시점 수가 포함된다.
+- 시험 명령은 작업 루트에서 `source env.sh` 다음 `"$py" -Bu -m unittest discover -s src -p 'test_*.py' -v`이다. 읽기 전용 검산은 `"$py" -Bu src/verify9.py`, 종료 후 전체 검산은 같은 명령에 `--complete`를 추가한다. TD 연결은 `src/td_product9.py`, `src/td_link9.py`와 `src/residual9.py`, 자료는 `out/review9/td/c65f83423d/E8.json`, `out/review9/td/24cad2ab51/{E9.json,resolution.json}`이다.
 - 본실행 102건과 독립 시험은 이 실행기에 없다. 검증 결과 선택 후 리더가 검토한다. 입력 차이, 특히 속도·질량의 누락 및 감독 시점 수의 차이는 계열별 성능 해석의 제약이다.
