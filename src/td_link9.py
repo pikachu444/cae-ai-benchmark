@@ -75,7 +75,14 @@ def actual(ex, rid, base, params):
         reference = torch.tensor(ref["u"], dtype=D)
         free.fill_(False)
         free.view(-1)[np.load(H / "results/e9_housing_test.npz")["free"]] = True
-        pressure = deck_pressure((root / "job.inp").read_text(), t)
+        # Solver wrote the exact mid-edge coordinates in the input deck. The storage
+        # copy has float32 coordinates. Do not introduce a small artificial curvature.
+        card = (root / "job.inp").read_text()
+        nodes = np.loadtxt(card.splitlines()[3 : 3 + len(x)], delimiter=",")
+        assert np.array_equal(nodes[:, 0], np.arange(1, len(x) + 1))
+        np.testing.assert_allclose(x.numpy(), nodes[:, 1:], rtol=0, atol=6e-6)
+        x = torch.tensor(nodes[:, 1:])
+        pressure = deck_pressure(card, t)
         operator = Elastic(
             x,
             t,
