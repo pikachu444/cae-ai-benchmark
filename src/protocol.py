@@ -56,22 +56,24 @@ def make():
    for seed in ([41,73,103]if pilot else seeds(e)):
     tag='D01' if pilot and m.startswith('crashtral')else ('D02'if pilot else 'new')
     role='primary'if seed in seeds(e)else 'prior_extra'
-    n=4800 if pilot else 3200
-    row=dict(ex=e,model=m,seed=seed,device=assignment(e,m),stage=tag,role=role,steps_est=n,seconds_step=pred[e,m],gpu_h=pred[e,m]*n/3600,search_h=pred[e,m]*1200/3600 if seed==41 and pilot else 0.,upper_h=pred[e,m]*4800/3600,split_sha=g['split_sha'],**preset(e,m))
+    n=3200 if role=='primary' else 4800
+    row=dict(ex=e,model=m,seed=seed,device=assignment(e,m),stage='L2' if role=='primary' else tag,prior=tag,role=role,steps_est=n,seconds_step=pred[e,m],gpu_h=pred[e,m]*n/3600,search_h=0.,upper_h=pred[e,m]*4800/3600,split_sha=g['split_sha'],**preset(e,m))
     (t if role=='primary'else supp).append(row)
  assert (len(t),len(supp))==(96,20)
  assert len({(x['ex'],x['model'],x['seed'])for x in t+supp})==116
  for e in ['E%02d'%i for i in range(1,11)]:
   for m in models:assert [v['seed']for v in t if (v['model'],v['ex'])==(m,e)]==seeds(e)
- config=dict(base=g,primary_seeds={e:seeds(e) for e,m in pred},pilot_examples=['E04','E08'],choose='min geometric mean of validation RMSE ratios to per-example minimum',uncertainty='average seeds per case then paired resampling cases 5000 rng 7842',ar_fixed_lr=.0002,ar_intervention_examples=['E01','E02'],ar_noise_std=.01,ar_pushforward=True,ar_tuning_rounds=1)
+ config=dict(base=dict(g,selection='case_mean_deformable_relative_l2_pct',val_frames='all',tail_spacing_ms=.055),primary_seeds={e:seeds(e) for e,m in pred},pilot_examples=['E04','E08'],choose='min geometric mean of validation RMSE ratios to per-example minimum',uncertainty='average seeds per case then paired resampling cases 5000 rng 7842',ar_fixed_lr=.0002,ar_intervention_examples=['E01','E02'],ar_noise_std=.01,ar_pushforward=True,ar_tuning_rounds=1)
  for n,v in [('protocol_v3.json',config)]:dump(V/'conf'/n,v)
  table(V/'conf/primary.csv',t);table(V/'conf/previous_extra.csv',supp)
- r=V/'out/protocol'
+ r=V/'out/protocol_L2'
  record(r,dict(settings=sha(V/'conf/protocol_v3.json'),ledger=sha(V/'conf/primary.csv'),extra=sha(V/'conf/previous_extra.csv'),sources=sha(REP/'dynamic_verified.csv')))
  table(r/'timing.csv',evidence)
  budget={}
  for device in ['PC','Kaggle','total']:
   z=[x for x in t+supp if device in (x['device'],'total')]
-  budget[device]=dict(n=sum(x['role']=='primary'for x in z),prior_extra=sum(x['role']!='primary'for x in z),main=sum(x['gpu_h']for x in z if x['role']=='primary'),supp=sum(x['gpu_h']for x in z if x['role']!='primary'),search=sum(x['search_h']for x in z),remaining_after_D02=sum(x['gpu_h']for x in z if x['stage']=='new'),total=sum(x['gpu_h']+x['search_h']for x in z),at_cap=sum(x['upper_h']+x['search_h']for x in z))
+  z=z+[dict(x,role='prior_extra',stage=x['prior'],search_h=x['seconds_step']/3,gpu_h=x['upper_h']) for x in z if x['role']=='primary'and x['prior'] in ('D01','D02')]
+  budget[device]=dict(n=sum(x['role']=='primary'for x in z),prior_extra=sum(x['role']!='primary'for x in z),main=sum(x['gpu_h']for x in z if x['role']=='primary'),supp=sum(x['gpu_h']for x in z if x['role']!='primary'),search=sum(x['search_h']for x in z),new_96=sum(x['gpu_h']for x in z if x['stage']=='L2'),total=sum(x['gpu_h']+x['search_h']for x in z),at_cap=sum(x['upper_h']+x['search_h']for x in z))
+ table(V/'conf/pilot_archive.csv',[dict(x,role='prior_only',stage=x['prior'],steps_est=4800,search_h=x['seconds_step']/3 if x['seed']==41 else 0,gpu_h=x['upper_h']) for x in t+supp if x['prior']!='new'])
  print(budget);dump(r/'budget.json',budget)
 if __name__=='__main__':make()

@@ -22,8 +22,8 @@
   "improve": 0.002,
   "pilot_steps": 400,
   "pilot_warmup": 40,
-  "val_frames": 5,
-  "selection": "case_mean_body_displacement_rmse_mm",
+  "val_frames": "all",
+  "selection": "case_mean_deformable_relative_l2_pct",
   "rotation_factor": 0.01,
   "weights": [
    1,
@@ -44,7 +44,8 @@
    "K1": [
     "E08:crashtral_m"
    ]
-  }
+  },
+  "tail_spacing_ms": 0.055
  },
  "primary_seeds": {
   "E01": [
