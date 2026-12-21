@@ -9,14 +9,14 @@ from crashbench.data import CrashDataset
 from armadillo.fields import Norm, regular_frames
 from armadillo.config import load
 from armadillo.adapter import prepare, deformable_route
-from nemo8.reference import mesh_edges, nodal, relative, standard
+from nemo8.reference import mesh_edges, nodal, relative, standard, preset
 from nemo8.autoregressive import operators, targets
 import torch, time, io, zipfile
 from collections import defaultdict
 
 ROOT = V / "out/review10"
 RAW = ROOT / "raw"
-DATA = ROOT / "prepared"
+DATA = ROOT / "dynamic"
 CONFIG = load()
 
 
