@@ -2,15 +2,16 @@ from context import *
 import numpy as np,zarr,traceback,resource
 from hidennbench.products import common_chidenn as ch
 from common_static import TAGS
-class Instrumented(ch.CHiDeNN):
- def __init__(self,*args,**kw):
-  super().__init__(*args,**kw)
+original=ch.CHiDeNN
+def Instrumented(*args,**kw):
+  self=original(*args,**kw)
   state.update(nodes=len(self.p_node),p2=int(np.sum(self.p_node==2)),min_p=int(min(self.p_node)),max_cond=float(max(self.cond)),max_patch=int(self.pmax))
+  return self
 ch.CHiDeNN=Instrumented
 ch.SETTINGS={**ch.SETTINGS,'p':2}
 def run(e,i):
  tag,folder,params=TAGS[e];k='%s_test_%04d'%(e,i)
- d=V/'out/p_refine'/k
+ d=V/'out/p_refine_stream'/k
  if (d/'paired.json').exists():return
  ref=H/f'results/{tag}_test_ccx.npz';aux=H/f'results/{tag}_test.npz'
  old=H/f'work/common_static/{k}.npz'
