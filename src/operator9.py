@@ -2,7 +2,7 @@
 
 import fcntl, json, time, subprocess
 from operator8 import quota, reads, status, receive, OWNER, lease
-from context import V, dump, rd, commit, now, sha
+from context import record, V, dump, rd, commit, now, sha
 
 ROOT = V / "out/review9"
 AR = "cae-p1-ar-clock-v9"
