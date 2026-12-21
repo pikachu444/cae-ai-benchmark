@@ -3,6 +3,8 @@
 import math
 import statistics
 import sys
+import subprocess
+import hashlib
 from context import V, rd, rows, sha
 from protocol7 import json_sha
 
@@ -39,10 +41,23 @@ def read_one(folder, spec, slot):
             == source["config"]["source"]
             == sha(gpu / "last.pt")
         )
-        assert (
-            recovered["validation_updates"] == 0
-            and source["code"] == recovered["validation_commit"]
+        assert recovered["validation_updates"] == 0
+        # The recovery receipt recorded HEAD on entry and the result captured
+        # HEAD on exit. Require identical evaluation sources at both revisions.
+        start, finish = source["code"], recovered["validation_commit"]
+        for revision in (start, finish):
+            content = subprocess.check_output(
+                ["git", "-C", str(V), "show", revision + ":src/recover9.py"]
+            )
+            assert hashlib.sha256(content).hexdigest() == source["source"]
+        changed = subprocess.check_output(
+            ["git", "-C", str(V), "diff", "--name-only", start, finish], text=True
         )
+        assert set(changed.splitlines()) <= {
+            "src/test_grid9.py",
+            "src/evidence9.py",
+            "docs/FIDELITY_AUDIT.md",
+        }
         assert recovered["validation_device"] == "oracle_cpu"
         for item in recovered["validation"]:
             assert item == rd(path.parent / "by_case" / (item["id"] + ".json"))
