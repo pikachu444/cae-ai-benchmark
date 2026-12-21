@@ -6,14 +6,17 @@ from review6_data import ROOT
 from armadillo.config import load, DEFAULT
 from armadillo.objective import losses
 from armadillo.fields import regular_frames
-from review6_probe import Pair, OUTPUT
+from review6_data import restore, route_path
+from armadillo.model import Armadillo
+
+OUTPUT = ROOT / "paired"
 
 
-@torch.inference_mode()
+@torch.no_grad()
 def main():
     """Appendix A.1. Each validation case's five raw losses compared to the frozen preflight."""
     settings = load()
-    destination = ROOT / "equivalence"
+    destination = ROOT / "shell_parity"
     if rd(OUTPUT / "run.json")["config"]["config_file"] != sha(DEFAULT):
         raise RuntimeError("settings changed")
     record(
@@ -22,16 +25,18 @@ def main():
     )
     report = {}
     for example in settings["audit"]["examples"]:
-        pair = Pair(example, settings)
+        _, validation, stats = restore(example, settings)
+        torch.manual_seed(settings["audit"]["seed"])
+        model = Armadillo(settings)
         frozen = rows(OUTPUT / example / "preflight.csv")
         differences = []
-        for index, run in enumerate(pair.validation.runs):
+        for index, run in enumerate(validation.runs):
             assert run.run_id == frozen[index]["case"]
-            allowed = torch.where(regular_frames(pair.validation.times(index), settings))[0]
-            sample = pair.validation.sample(index, int(allowed[len(allowed) // 2]))
-            route = pair.route_for(sample.mesh)
-            fields = pair.models["five"](sample, pair.stats, route)
-            _, terms = losses(sample, fields, pair.stats, route)
+            allowed = torch.where(regular_frames(validation.times(index), settings))[0]
+            sample = validation.sample(index, int(allowed[len(allowed) // 2]))
+            route = torch.load(route_path(sample.mesh), weights_only=True)
+            fields = model(sample, stats, route)
+            _, terms = losses(sample, fields, stats, route)
             differences.extend(
                 abs(float(value) - float(frozen[index][key])) for key, value in terms.items()
             )
