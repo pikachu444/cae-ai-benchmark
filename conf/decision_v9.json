@@ -1,0 +1,173 @@
+{
+  "version": 9,
+  "mode": "lr_validation_only",
+  "approval": {
+    "full_training": false,
+    "kaggle_cpu": false,
+    "kaggle_gpu": true,
+    "kaggle_stop_proven": true,
+    "restart_legacy": false,
+    "crashtral_five_terms": true,
+    "lr_search": true,
+    "main_runs": false,
+    "main_requires_new_leader_review": true,
+    "max_sessions": 1
+  },
+  "scope": {
+    "p1_dynamic": {
+      "cases": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "networks": 7
+    },
+    "p1_static": {
+      "cases": [
+        "E8",
+        "E9"
+      ],
+      "networks": 6
+    },
+    "p2_collision": {
+      "cases": [
+        "01",
+        "02"
+      ],
+      "networks": 7
+    },
+    "p2_phone": {
+      "cases": [
+        "09"
+      ],
+      "networks": 6
+    }
+  },
+  "calibration": {
+    "fixed_update_count": 8000,
+    "candidate_multiple": 10,
+    "fixed_batch_by_model": {
+      "lite-5M": 1,
+      "lite-29M": 1,
+      "meshgraphnet": 1,
+      "transolver": 1,
+      "geotransolver": 1,
+      "figconvunet": 1,
+      "meshgraphnet_ar": 1
+    },
+    "time_probe_batch": 1,
+    "step_warmups": 2,
+    "step_measurements": 5,
+    "note": "Only 63 trials x 800 updates, plus one FIG E03 original range sanity check. Never dispatch main.",
+    "lr_families_scenario": 7
+  },
+  "lr": {
+    "examples": [
+      "E03",
+      "E07",
+      "E10"
+    ],
+    "multipliers": [
+      0.5,
+      1,
+      2
+    ],
+    "fraction": 0.1,
+    "selection": "validation_case_relative_l2_geo_mean_relative_to_best",
+    "fixed_across_examples": true,
+    "anchors": {
+      "lite-5M": 0.0003,
+      "lite-29M": 0.0003,
+      "meshgraphnet": 0.0001,
+      "transolver": 0.0001,
+      "geotransolver": 0.0001,
+      "figconvunet": 0.0001,
+      "meshgraphnet_ar": 0.0001
+    }
+  },
+  "seed": {
+    "first": 41,
+    "extra": [
+      73,
+      103
+    ],
+    "optional_p1_dynamic": [
+      "E02",
+      "E06",
+      "E10"
+    ],
+    "optional_p2": [
+      "01",
+      "02",
+      "09"
+    ],
+    "extra_scheduled": false,
+    "optional_p2_collision": [
+      "01",
+      "02"
+    ],
+    "optional_p2_phone": [
+      "09"
+    ]
+  },
+  "patience": {
+    "stop": false,
+    "threshold_fraction": 0.002,
+    "log_only": true,
+    "window": 8,
+    "check_every": 200,
+    "warmup": 30
+  },
+  "resources": {
+    "kaggle_week_gpu_h": 28,
+    "weeks": 2,
+    "pc_hours_per_fe_free_day": 10,
+    "max_days": 14,
+    "pc_min_available_gib": 3
+  },
+  "stop": {
+    "poll_every_updates": 10,
+    "wall_seconds": 30,
+    "remote": "authenticated-https",
+    "stop_on_error": true,
+    "max_lease_seconds": 120
+  },
+  "supersedes": [
+    "dynamic_96",
+    "40000",
+    "6400",
+    "400xLR",
+    "E04/E08_LR",
+    "v7_unbound_slots",
+    "eight_lr_groups"
+  ],
+  "audit_complete": [
+    "lite-5M",
+    "lite-29M",
+    "meshgraphnet",
+    "transolver",
+    "geotransolver",
+    "figconvunet",
+    "meshgraphnet_ar"
+  ],
+  "fig": {
+    "upstream_axis": false,
+    "range": "train_only",
+    "margin_per_side": 0.05,
+    "upstream_range_control": [
+      "E03"
+    ]
+  },
+  "ar": {
+    "dt_ms": 2.0,
+    "scale": "median structural edge / 0.05",
+    "checkpoint": true
+  }
+}
