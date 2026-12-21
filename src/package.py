@@ -1,10 +1,10 @@
 from pc_link import *
 import io,zipfile
-def package(dest):
+def package(dest,custom=None):
  dest.mkdir(exist_ok=False,parents=True)
  root=COMP/'work/src632/src'
  files=[f for f in sorted((root/'crashbench').rglob("*.py")) if f.relative_to(root).parts[1] in ('__init__.py','data','models','train')]
- plan=rd(V/'conf/fit.json');plan.update(commit=commit(),fit_sha=sha(V/'src/fit.py'),library={str(f.relative_to(root)):sha(f)for f in files})
+ plan=custom or rd(V/'conf/fit.json');plan.update(commit=commit(),fit_sha=sha(V/'src/fit.py'),library={str(f.relative_to(root)):sha(f)for f in files})
  dump(dest/'plan.json',plan)
  with zipfile.ZipFile(dest/'code.zip','x',compression=8)as z:
   for f in files:z.write(f,str(f.relative_to(root)))
