@@ -129,6 +129,34 @@ def summary():
     activity = rd(R / "ar_start/bf922ddf75/summary.json")
     assert mask["sha"] == sha(R / "ar_masks/795ab8904f/checks.csv")
     delta = (right["used_s"] - left["used_s"]) / 3600.0
+    pilots = rows(LR.parent / "validation.csv")
+    device = [
+        sum(
+            float(r["seconds"]) + float(r["validation_s"])
+            for r in pilots
+            if phase in r["id"]
+        )
+        / 3600
+        for phase in ("-w1-", "-w2-")
+    ]
+    interp = {}
+    for label, folder in [
+        ("E8", R / "thermal"),
+        ("E9", R / "housing"),
+        ("09", V.parents[1] / "Phase02/geometry_v2/out/neural10/phone"),
+    ]:
+        a = [
+            float(r["interp_pct"])
+            for r in rows(folder / "lift.csv")
+            if r["split"] == "val"
+        ]
+        assert len(a) == (8 if label == "09" else 20)
+        interp[label] = dict(
+            count=len(a),
+            mean=statistics.mean(a),
+            max=max(a),
+            sha=sha(folder / "lift.csv"),
+        )
     items = [
         "## 10차 확장 탐색과 본실행 개시",
         "",
@@ -148,6 +176,7 @@ def summary():
     items.extend(
         [
             "",
+            f"- 후보별 갱신·저장 및 검증 시간의 합은 1차 30건 {device[0]:.3f} GPU시간, 마지막 12건 {device[1]:.3f} GPU시간이다. 준비·유휴를 포함한 쿼터와 구분한다.",
             f"- 확장 과정의 Kaggle 쿼터 차감 {delta:.3f}시간, T4 두 장 할당 기준 {2 * delta:.3f} GPU시간 상당. 준비 및 검증 포함.",
             f"- 본실행은 KST {fmt(times['queued'])} 대기열 진입, {fmt(times['running'])} 실행 상태 확인. 최초 양수 갱신 보고는 GPU 0 {fmt(times['slot0'])}, GPU 1 {fmt(times['slot1'])}다. 실제 첫 연산보다 늦게 관측될 수 있다.",
             f"- 연구1 동적 70건과 정적 12건, 연구2 충돌 14건과 휴대폰 6건이다. 합계 102건, 816,000회다. 시점 수는 직접 예측은 관측된 미래 시점 모두, 시각 조건·자기회귀·정적은 표본당 1개로 집계한다.",
@@ -179,6 +208,13 @@ def summary():
             "|연구2 01·02|Crashtral 5항|H3D 변위·강체 제거 잔차·요소 내 상대 변위 3항만 적용|VM·소성변형률 시계열이 없다. 최대값 이력은 대체하지 않는다|",
             "|정적 E8·E9·09|충돌 셸 및 강체, 시계열|C3D10 꼭짓점과 재료·설계 값을 사용하고 공통으로 중간 절점 변위를 양 끝 평균으로 복원해 전체 절점 변위를 감독·평가한다. Crashtral은 변위·잔차·상대 변위만 적용|정적 고체로 각색. 자원 제약으로 중간 절점에서 독립적인 2차 변형을 출력하지 못한다. 영향은 lift.csv로 공개한다|",
             "|정적 PhysicsNeMo|좌표와 두께 또는 질의 시각, 미래 위치 MSE|좌표와 절점 재료 비율, 학습 분할로 표준화한 설계·하중. 변위 표준화 MSE. Transolver·GeoTransolver는 활성화 체크포인트 사용|정적 단일 시점과 열·압력 조건을 구분하며 GPU 메모리를 절감한다|",
+            "",
+            "정답 꼭짓점에서 중간 절점을 복원한 경우의 검증 설계별 상대 L2 평균과 최댓값은 다음과 같다. 학습된 모델의 오차와 구분한다.",
+            "",
+            *[
+                f"- {label} 검증 {vals['count']}건 평균 {vals['mean']:.4f}%, 최대 {vals['max']:.4f}%."
+                for label, vals in interp.items()
+            ],
             "",
             "### 재검증 근거",
             "",
@@ -223,6 +259,8 @@ def summary():
         forecast=sims,
         status={k: v.isoformat() for k, v in times.items()},
         quota_h=delta,
+        device_h=device,
+        interpolation=interp,
     )
 
 
