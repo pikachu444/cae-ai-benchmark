@@ -48,13 +48,13 @@ def lease(folder, run_id, ttl):
             t = time.time()
             stop = (folder / "STOP").exists() or time.monotonic() >= until
             progress = None
-            if folder.parent.name == "review9":
+            if folder.parent.name in ("review9", "review10"):
                 import re
 
                 stop = stop or (folder.parent / "STOP").exists()
                 message = self.headers.get("X-CAE-Progress", "")
                 if kind == "kernel" and re.fullmatch(
-                    r"[01]/[0-9]{1,2}/[0-9]{1,3}(?:,[01]/[0-9]{1,2}/[0-9]{1,3})?",
+                    r"[01]/[0-9]{1,2}/[0-9]{1,4}(?:,[01]/[0-9]{1,2}/[0-9]{1,4})?",
                     message,
                 ):
                     progress = [
