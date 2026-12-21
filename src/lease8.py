@@ -31,6 +31,8 @@ def lease(folder, run_id, ttl):
     until = time.monotonic() + ttl
 
     class Flag(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
         def log_message(self, *args):
             pass
 
@@ -52,9 +54,12 @@ def lease(folder, run_id, ttl):
                 stop = stop or (folder.parent / "STOP").exists()
                 message = self.headers.get("X-CAE-Progress", "")
                 if kind == "kernel" and re.fullmatch(
-                    r"[01]/[0-9]{1,2}/[0-9]{1,3}", message
+                    r"[01]/[0-9]{1,2}/[0-9]{1,3}(?:,[01]/[0-9]{1,2}/[0-9]{1,3})?",
+                    message,
                 ):
-                    progress = list(map(int, message.split("/")))
+                    progress = [
+                        list(map(int, item.split("/"))) for item in message.split(",")
+                    ]
             state = "STOP" if stop else "RUN"
             info = dict(
                 run_id=run_id, state=state, issued_unix=t - 3, expires_unix=t + 65

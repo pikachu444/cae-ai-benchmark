@@ -7,13 +7,19 @@ from pathlib import Path
 def main9():
     work = Path.cwd()
     c = remote_control(work, PLAN, COMMIT, lambda: CREDENTIALS)
+    guard = Heartbeat(CREDENTIALS, work, c.run_id)
+    c.reader = guard
     t0 = time.monotonic()
     children = []
 
     def allowed(force=False):
         if time.monotonic() - t0 >= PLAN["wall_seconds"]:
             return c.stop("deadline", 0)
-        return c.allow(0, force=force)
+        if force or c.last_poll is None or time.time() - c.last_poll >= 3:
+            if not c.allow(0, force=True):
+                return False
+            guard.publish()
+        return True
 
     try:
         if not allowed(True):
@@ -70,7 +76,6 @@ def main9():
                     index=i,
                     parent=c.session,
                     commit=COMMIT,
-                    auth=CREDENTIALS,
                     data=str(data),
                     policy=POLICY,
                 ),

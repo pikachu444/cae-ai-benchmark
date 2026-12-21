@@ -225,7 +225,7 @@ class Trial:
         return results
 
 
-def pilot(root, spec, device, progress):
+def pilot(root, spec, device, progress, checkpoint):
     start = time.monotonic()
     trial = Trial(root, spec, device)
     if torch.cuda.is_available():
@@ -238,6 +238,8 @@ def pilot(root, spec, device, progress):
         if not math.isfinite(value):
             raise ArithmeticError("nonfinite loss")
         losses.append(value)
+        if step % 200 == 0:
+            checkpoint(trial, step, losses)
     progress(800)
     end = time.monotonic()
     results = trial.validation(lambda: progress(800))

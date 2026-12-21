@@ -10,7 +10,7 @@ from pathlib import Path
 import sys, secrets, io, base64, zipfile, lzma, hashlib, statistics, math, json, traceback
 import physics_bundle8, dataset9
 
-NAME = "cae-p1-search-guard-v9"
+NAME = "cae-p1-search-shared-v9"
 POL = V / "conf/decision_v9.json"
 STATUS = V / "out/status00-!9a.md"
 
@@ -30,7 +30,8 @@ def report(folder, plan, state):
             for row in (folder / "reads.jsonl").read_text().splitlines()[-400:]:
                 counts = json.loads(row).get("progress")
                 if counts:
-                    latest[counts[0]] = counts[1:]
+                    for c in counts:
+                        latest[c[0]] = c[1:]
         text = []
         done = 0
         for i, slot in enumerate(plan["slots"]):
@@ -68,6 +69,7 @@ def bundle():
         for name in (
             "conf/armadillo.json",
             "src/plan9.py",
+            "src/heartbeat9.py",
             "src/protocol7.py",
             "src/control7.py",
             "src/worker9.py",
@@ -201,7 +203,9 @@ def launch():
         proof_sha=sha(old / CPU / "verified.json"),
     )
     script = (
-        (V / "src/runtime8.py").read_text()
+        (V / "src/heartbeat9.py").read_text()
+        + "\n"
+        + (V / "src/runtime8.py").read_text()
         + f"\nPROOF={proof!r}\nARCHIVE={archive!r}\n"
         + (V / "src/kernel9.py").read_text()
     )

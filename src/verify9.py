@@ -6,7 +6,7 @@ from plan9 import choose, control
 from protocol7 import json_sha
 
 ROOT = V / "out/review9"
-SLOT = ROOT / "cae-p1-search-guard-v9"
+SLOT = ROOT / "cae-p1-search-shared-v9"
 
 
 def receipt(p):

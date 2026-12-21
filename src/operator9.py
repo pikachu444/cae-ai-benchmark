@@ -20,7 +20,24 @@ def guard(slug, plan, policy, seconds):
             and plan["models"] == ["meshgraphnet_ar"]
             and seconds <= 480
         )
-    elif slug == "cae-p1-search-guard-v9":
+    elif slug == "cae-p1-search-shared-v9":
+        stopped = ROOT / "cae-p1-search-guard-v9"
+        assert (
+            rd(stopped / "closed.json")["restored"]
+            and rd(stopped / "terminal.json")["state"] == "complete"
+        )
+        assert rd(stopped / "after.json")["reserved_s"] == 0
+        assert not list((stopped / "received").glob("*-E*.json")) and not list(
+            (stopped / "received").rglob("*.pt")
+        )
+        assert all(
+            rd(stopped / f"received/gpu{i}/issue.json")["trial"] == 0 for i in range(2)
+        )
+        assert (
+            rd(stopped / "received/gpu0/issue.json")["message"]
+            == "control_unavailable_URLError"
+        )
+        assert rd(stopped / "run.json")["config"]["plan"]["slots"] == plan["slots"]
         original = ROOT / "cae-p1-search-v9"
         assert (
             rd(original / "terminal.json")["state"] == "complete"

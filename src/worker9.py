@@ -2,7 +2,8 @@
 
 import os, sys, json, time, hashlib, gc, traceback
 from pathlib import Path
-from control7 import Control, PrivateFlag
+from control7 import Control
+from heartbeat9 import permission
 from protocol7 import json_sha
 from plan9 import choose, control
 
@@ -22,14 +23,14 @@ def run():
     work = where / ("gpu" + str(idx))
     work.mkdir(exist_ok=False)
     c = Control(work, plan["run_id"], msg["commit"], json_sha(plan), 10, 1)
-    # Only the running ordinal and update count accompany the authenticated STOP request.
-    read = PrivateFlag(*msg["auth"])
-    c.reader = read
+    c.reader = lambda: permission(where, c.run_id)
     total = 0
     ordinal = 0
 
     def progress(step, force=False):
-        read.opener.addheaders = [("X-CAE-Progress", f"{idx}/{ordinal}/{step}")]
+        if step % 10 == 0 or force:
+            write(where / f"tick{idx}.json", [ordinal, step])
+        permission(where, c.run_id)
         if (where / "STOP").exists() or not c.allow(total + step, force=force):
             raise InterruptedError(c.stopped or "parent STOP")
 
@@ -57,7 +58,35 @@ def run():
             assert spec["updates"] == 800 and spec["batch"] == 1 and spec["seed"] == 41
             progress(0, True)
             start = time.time()
-            result = pilot(Path(msg["data"]), spec, "cuda", progress)
+
+            def checkpoint(trial, step, history):
+                temp = work / "last.tmp"
+                torch.save(
+                    dict(
+                        spec=spec,
+                        config_sha256=json_sha([plan, spec]),
+                        commit=msg["commit"],
+                        state=trial.model.state_dict(),
+                        updates=step,
+                        losses=history,
+                        session=parent,
+                        optimizers=[o.state_dict() for o in trial.opts]
+                        if step < 800
+                        else [],
+                        schedulers=[s.state_dict() for s in trial.schedules]
+                        if step < 800
+                        else [],
+                        order=trial.order.getstate(),
+                        pool=trial.pool,
+                        augmentation=trial.aug.getstate(),
+                        rng=torch.get_rng_state(),
+                        gpu=torch.cuda.get_rng_state(),
+                    ),
+                    temp,
+                )
+                temp.replace(work / "last.pt")
+
+            result = pilot(Path(msg["data"]), spec, "cuda", progress, checkpoint)
             result.update(
                 **info,
                 started=start,
