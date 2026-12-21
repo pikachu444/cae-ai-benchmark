@@ -1,0 +1,101 @@
+{
+ "base": {
+  "base": "632aeea700505799b02a6df6f476af610f9900a3",
+  "split_sha": "6da532b662f5a7515a29adc8cd39626b65e026fade190d8f6a4d758c39efc4d4",
+  "batch": 4,
+  "pilot_lr": [
+   5e-05,
+   0.0002,
+   0.0006
+  ],
+  "pilot_seed": 412,
+  "seeds": [
+   41,
+   73,
+   103
+  ],
+  "warmup": 200,
+  "cap": 4800,
+  "min_steps": 1600,
+  "every": 200,
+  "patience": 8,
+  "improve": 0.002,
+  "pilot_steps": 400,
+  "pilot_warmup": 40,
+  "val_frames": 5,
+  "selection": "case_mean_body_displacement_rmse_mm",
+  "rotation_factor": 0.01,
+  "weights": [
+   1,
+   0.1,
+   0.1
+  ],
+  "clip": 1.0,
+  "weight_decay": 0.01,
+  "cosine_floor": 0.05,
+  "devices": {
+   "PC": [
+    "E04:crashtral_s",
+    "E04:crashtral_m"
+   ],
+   "K0": [
+    "E08:crashtral_s"
+   ],
+   "K1": [
+    "E08:crashtral_m"
+   ]
+  }
+ },
+ "primary_seeds": {
+  "E01": [
+   41
+  ],
+  "E02": [
+   41,
+   73,
+   103
+  ],
+  "E03": [
+   41
+  ],
+  "E04": [
+   41
+  ],
+  "E05": [
+   41
+  ],
+  "E06": [
+   41,
+   73,
+   103
+  ],
+  "E07": [
+   41
+  ],
+  "E08": [
+   41
+  ],
+  "E09": [
+   41
+  ],
+  "E10": [
+   41,
+   73,
+   103
+  ]
+ },
+ "pilot_examples": [
+  "E04",
+  "E08"
+ ],
+ "choose": "min geometric mean of validation RMSE ratios to per-example minimum",
+ "uncertainty": "average seeds per case then paired resampling cases 5000 rng 7842",
+ "ar_fixed_lr": 0.0002,
+ "ar_intervention_examples": [
+  "E01",
+  "E02"
+ ],
+ "ar_noise_std": 0.01,
+ "ar_pushforward": true,
+ "ar_tuning_rounds": 1
+}
