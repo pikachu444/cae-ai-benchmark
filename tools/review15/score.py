@@ -46,10 +46,42 @@ def check_original(ex, model, result, cases):
         assert math.isclose(math.sqrt(r["sse_mm2"] / r["components"]), r["rmse_mm"])
 
 
+def topology(a, mask):
+    # Compact body-local vertex numbers, ignoring the separate rigid impactor.
+    # Preserve part identity and ordering. Do not nearest-neighbour match labels.
+    mesh = a["mesh"]
+    selected = mesh.material_id != 3
+    ids = mesh.shells[selected]
+    assert ids.min() >= 0 and mask[ids].all()
+    local = (mask.long().cumsum(0) - 1)[ids]
+    return digest(local), digest(mesh.part_id[selected])
+
+
+def same_mesh_means(ex, meta, ready):
+    by_mesh = {}
+    assert set(meta["train"]).isdisjoint(meta["val"])
+    for rid in meta["train"]:
+        assert ready[rid + ".pt"] == sha(DATA / (rid + ".pt"))
+        a = load_case(DATA, rid)
+        mask = mask_of(a["mesh"], ex)
+        key = topology(a, mask)
+        ticks = torch.round(a["time"] * 2).long()
+        assert torch.equal(ticks, torch.arange(meta["horizon"] + 1))
+        values = a["targets"]["displacement"][4::4, mask].double()
+        assert torch.isfinite(values).all()
+        if key not in by_mesh:
+            by_mesh[key] = (torch.zeros_like(values), [])
+        total, contributors = by_mesh[key]
+        total.add_(values)
+        contributors.append(rid)
+    return {key: (total / len(ids), ids) for key, (total, ids) in by_mesh.items()}
+
+
 def score(ex, jobs):
     meta = torch.load(DATA / (ex + ".pt"), map_location="cpu", weights_only=True)
     cases = {}
     ready = rd(DATA / "ready.json")
+    templates = same_mesh_means(ex, meta, ready)
     entries = []
     provenance = []
     for rid in meta["val"]:
@@ -83,6 +115,14 @@ def score(ex, jobs):
             time_sha=digest(time[frame_index]),
             frames=len(whole),
         )
+        template, contributors = templates[topology(a, mask)]
+        assert template.shape == whole[:, mask].shape and rid not in contributors
+        all_body = torch.ones(template.shape[1], dtype=torch.bool)
+        entries.append(dict(
+            **common, model="matched_mean", training_count=len(contributors),
+            training_ids=" ".join(contributors),
+            **metric(template, whole[:, mask], all_body),
+        ))
         for label, output in [
             ("zero", torch.zeros_like(whole)),
             ("train_mean", meta["norm"]["mu"][frame_index, None, :].expand_as(whole)),
@@ -142,7 +182,7 @@ def score(ex, jobs):
             )
         )
     summary = []
-    for label in ["zero", "train_mean", *MODELS]:
+    for label in ["zero", "train_mean", "matched_mean", *MODELS]:
         group = [v for v in entries if v["model"] == label]
         if len(group) != len(cases):
             continue
@@ -198,7 +238,7 @@ def main(complete):
             ],
         )
     if complete:
-        assert certified == 21 and len(summary) == 27 and len(entries) == 306
+        assert certified == 21 and len(summary) == 30 and len(entries) == 340
         assert all((OUT / (e + "_inputs.json")).is_file() for e in EX)
         assert sum(x["convergence"] == "미수렴" for x in proof) == 11
     folder = OUT / ("scored" if complete else "partial")
