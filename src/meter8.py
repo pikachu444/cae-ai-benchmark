@@ -73,8 +73,15 @@ def measure(group):
         proof_sha=sha(ROOT / CPU / "verified.json"),
     )
     body = f"PROOF={proof!r}\nARCHIVE={archive!r}\n" + (V / "src/clock8.py").read_text()
+    data_sources = []
+    if group == "physics":
+        from physics_bundle8 import confirm
+
+        plan["offline"] = confirm()
+        data_sources = [plan["offline"]["ref"]]
+        body = (V / "src/runtime8.py").read_text() + "\n" + body
     print("bundle", len(body), digest, flush=True)
-    submit(slug, plan, policy, body, seconds, gpu=True)
+    submit(slug, plan, policy, body, seconds, gpu=True, data_sources=data_sources)
     inspect(slug)
 
 

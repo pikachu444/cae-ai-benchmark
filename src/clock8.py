@@ -44,6 +44,8 @@ def run_clock():
         import sys
 
         sys.path[:0] = [str(root / "src"), str(root)]
+        if PLAN.get("offline") and not setup_offline(root, PLAN["offline"], allowed):
+            return
         import torch
 
         if not torch.cuda.is_available() or "T4" not in torch.cuda.get_device_name(0):
