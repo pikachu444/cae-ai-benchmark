@@ -283,3 +283,7 @@ Oracle의 기존 CalculiX 배치가 2026-12-21 19:30 KST에 C3D10, h=1.6 mm, NLG
 - FIG 상속 오류 재현 시험 `src/test_grid9.py`의 `test_upstream_point_axis_and_rank`는 원본 삼선형 보간 직후의 값을 잡아 표준화 X와 Z를 맞바꾼 해석값과 대조한다. 원본은 배치 1에서 2D로 축소되어 자체 3D 검사도 실패했다. 수정 경로는 세 점에서 xyz와 일치했다. 축 교정의 단위 시험과 학습에서 격자 범위를 바꾼 효과를 구분한다.
 - 시험 명령은 작업 루트에서 `source env.sh` 다음 `"$py" -Bu -m unittest discover -s src -p 'test_*.py' -v`이다. 읽기 전용 검산은 `"$py" -Bu src/verify9.py`, 종료 후 전체 검산은 같은 명령에 `--complete`를 추가한다. TD 연결은 `src/td_product9.py`, `src/td_link9.py`와 `src/residual9.py`, 자료는 `out/review9/td/c65f83423d/E8.json`, `out/review9/td/24cad2ab51/{E9.json,resolution.json}`이다.
 - 본실행 102건과 독립 시험은 이 실행기에 없다. 검증 결과 선택 후 리더가 검토한다. 입력 차이, 특히 속도·질량의 누락 및 감독 시점 수의 차이는 계열별 성능 해석의 제약이다.
+
+## 24차 동적 입력 경로 정정
+
+[설치본과 공식 범퍼 실행 설정 대조표](REVIEW24.md)에 호출 인자와 차원, 각 입력 척도, 국소 이웃, 정밀도, 실제 최적화기, 학습률 및 40개 채널 변경 결과를 기록했다. GeoTransolver의 범퍼 예제는 전역 3개와 Muon·AdamW를 사용한다. 공통 모델 파일만 보고 전역 입력이 없거나 범퍼가 Adam을 쓴다고 해석한 부분은 이 대조표로 정정한다. 현재 연구는 전역 27개, 추가 절점 27개, Adam, LR 5e-5이다. 시간·형상 외 정보를 추가한 공통 조건과 공식 범퍼의 결과는 구별한다.
