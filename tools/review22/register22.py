@@ -218,7 +218,7 @@ def check_pair(a, b):
         raise ValueError(
             "Time comparisons require the same machine, example, budget and role"
         )
-    return a["seconds"] / b["seconds"]
+    return float(a["seconds"]) / float(b["seconds"])
 
 
 def sample():
