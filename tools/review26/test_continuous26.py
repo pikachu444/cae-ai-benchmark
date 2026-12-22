@@ -1,3 +1,4 @@
+from copy import deepcopy
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -5,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ledger26 as ledger
-from lane25 import LEDGER, rd
+from lane25 import rd
 from policy26 import next_failure
 from routing26 import anomaly, held, next_work, validate
 
@@ -16,7 +17,13 @@ class Control(unittest.TestCase):
         cls.expected = {s["id"]: s for s in ledger.inventory()[0]}
 
     def setUp(self):
-        self.q = rd(LEDGER)
+        # Each scenario starts from the frozen roster, independent of current K2 transfers.
+        self.q = dict(
+            jobs={
+                k: dict(owner="pc", stage="reserved", spec=deepcopy(s))
+                for k, s in self.expected.items()
+            }
+        )
         self.jobs = validate(self.q, self.expected)
         for k, r in self.jobs.items():
             if r["spec"]["ex"] == "E08":
@@ -116,6 +123,18 @@ class Control(unittest.TestCase):
         self.assertRaises(AssertionError, validate, self.q, self.expected)
         self.q["secondary28"] = dict(ids=[k], reservation="approved")
         self.assertEqual(validate(self.q, self.expected)[k]["owner"], "k2")
+
+    def test_multiple_secondary_ids(self):
+        keys = [k for k, r in self.jobs.items() if r["spec"]["ex"] == "09"][:3]
+        self.assertEqual(len(keys), 3)
+        for k in keys:
+            self.jobs[k].update(owner="k2", stage="queued")
+        self.q["secondary28"] = dict(ids=keys, reservation="approved")
+        self.assertEqual(
+            sum(r["owner"] == "k2" for r in validate(self.q, self.expected).values()), 3
+        )
+        self.q["secondary28"]["ids"] = keys[1:]
+        self.assertRaises(AssertionError, validate, self.q, self.expected)
 
     def test_geo_hold(self):
         self.q["geo27"] = {"stage": "pending_rule"}

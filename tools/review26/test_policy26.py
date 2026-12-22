@@ -1,8 +1,8 @@
+from copy import deepcopy
 from unittest import TestCase
 
 from build26 import worker
 from lane25 import baseline
-from ownership26 import LEDGER, rd
 from policy26 import (
     held_models,
     next_failure,
@@ -24,7 +24,13 @@ class Policy(TestCase):
         cls.approved = {s["id"]: s for s in inventory()[0]}
 
     def setUp(self):
-        self.q = rd(LEDGER)
+        # Each scenario starts from the frozen roster, independent of current K2 transfers.
+        self.q = dict(
+            jobs={
+                k: dict(owner="pc", stage="reserved", spec=deepcopy(s))
+                for k, s in self.approved.items()
+            }
+        )
         self.jobs = validate(self.q, self.approved)
         for row in self.jobs.values():
             if row["spec"]["ex"] == "E08":
