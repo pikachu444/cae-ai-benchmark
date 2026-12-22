@@ -34,7 +34,8 @@ def batches(outcomes):
 
 def tasks(name):
     assert (B / "handoff.json").exists() and not (B / "STOP").exists()
-    assert rd(B / "controller/run.json")["config"]["revision"] == code()
+    controller = "resume" if (B / "resume/run.json").exists() else "controller"
+    assert rd(B / controller / "run.json")["config"]["revision"] == code()
     assert rd(D / "tests.json")["code"] == plan16.current_code()
     if name == EDGE:
         jobs = expansion_jobs()
@@ -42,7 +43,7 @@ def tasks(name):
         assert jobs == rd(B / "first.json")["extension"]
         return "pilots", jobs
     chosen = rd(B / "released.json")
-    outcomes = decision()
+    outcomes = decision(chosen.get("deferred", []))
     assert chosen["policy"] == sha(POLICY) and chosen["selection"] == outcomes
     grouped = batches(outcomes)
     assert grouped == chosen["jobs"]
