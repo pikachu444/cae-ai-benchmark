@@ -101,6 +101,19 @@ def aggregate(n):
         assert cost["at"] < launch["at"]
         assert launch["decision"] == joint["decision"]
         t += render(cost["estimate"], datetime.fromisoformat(launch["at"]).timestamp())
+        from lineage29 import check, SUMMARY
+
+        evidence = rd(SUMMARY)["evidence"]
+        score = check()
+        t += f"""
+## 배정 전환과 기존 결과 인용 범위
+
+- 12건 검증 뒤 이전 실행기의 다음 MGN-AR 8,000회 예약을 철회했다. 이전 실행기는 `after_geo27` 상태 검사에서 AssertionError로 종료됐다. 12건의 검증 영수증, 후속 배정 기록과 새 실행 시작 기록을 `tools/review29/lineage29.py --check`로 대조했다.
+- 첫 후속 대조는 {stamp(evidence["started"])} KST 시작한 `{evidence["first"]}`이다. MGN-AR, Transolver, MGN, lite-5M, lite-29M, FIGConvUNet 순서로 각각 두 예제 × 두 시드 × 두 조건을 확인한다. 48건 검산 뒤 채택 모델만 동적 설계 입력을 표준화한다.
+- 전환 직전 8,000회 회수 11건 가운데 GeoTransolver E08은 구설정으로 분류했다. 나머지 10건은 모델별 판정 전까지 비교 인용을 보류한다. 이전 11건 모두 수렴 평탄부가 확인되지 않았다.
+- GeoTransolver E08의 검증 상대 L2 {score["case_pct"]:.3f}%는 구설정 이력이다. 기준선은 0 예측 {score["zero"]:.3f}%, 학습 평균 {score["train_mean"]:.3f}%, 절점 평균 {score["matched_mean"]:.3f}%다. 기존 필드와 체크포인트를 보존했다. 교체용 ID는 `{evidence["successor"]}`다.
+- 정적 휴대폰 09는 학습 설계 통계로 이미 표준화됐으므로 동적 변경에서 제외한다. 근거와 조건부 회수 절차는 STATIC29.md에 기록했다.
+"""
     return t
 
 
