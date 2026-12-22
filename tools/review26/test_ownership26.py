@@ -1,10 +1,14 @@
 import unittest
-from ownership26 import E09, K, LEDGER, CHECK, PLAN0, preconditions, rd
+from ownership26 import E09, K, V, sha, CHECK, PLAN0, preconditions, rd
 
 
 class Transfer(unittest.TestCase):
     def setUp(self):
-        self.q = rd(LEDGER)
+        # Use the signed ledger before review29 renamed the E08 reservations.
+        archive = V / "out/review29/continuation"
+        before = archive / "previous.json"
+        self.assertEqual(sha(before), rd(archive / "contract.json")["previous"])
+        self.q = rd(before)
         for k in E09:
             self.q["jobs"][k] = dict(
                 spec=self.q["jobs"][k]["spec"], stage="reserved", owner="k1-stop"
