@@ -103,6 +103,21 @@ def after_pair(decision, old, revised):
     return path
 
 
+def completion(sealed, release, recorded_at):
+    """Keep the Windows progress clock and the Oracle receipt clock distinct."""
+    assert set(sealed) == {"at", "finished", "scored"}
+    assert isinstance(sealed["finished"], dict) and len(sealed["finished"]) == 40
+    assert sealed["scored"] == 0 and sealed["at"] > 0
+    return dict(
+        at=recorded_at,
+        recorded_at=recorded_at,
+        progress_at=sealed["at"],
+        release=release,
+        finished=sealed["finished"],
+        scored=0,
+    )
+
+
 def monitor():
     with (STAGE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -146,7 +161,7 @@ print(json.dumps(get(root/'progress.json')))
         )
         sealed = json.loads(result)
         assert len(sealed["finished"]) == 40 and sealed["scored"] == 0
-        dump(STAGE / "completed.json", dict(at=now(), release=sha(MARK), **sealed))
+        dump(STAGE / "completed.json", completion(sealed, sha(MARK), now()))
 
 
 if __name__ == "__main__":
