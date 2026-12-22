@@ -90,6 +90,7 @@ def apply(j, day, selection):
             + ", ".join(f"{m} {v['rate']:.5g}" for m, v in selection.items())
             + "입니다."
         )
+    lr += " MGN-AR은 기존 입력과 학습률 0.000025를 유지합니다."
     j["training"] = [
         ["갱신 예산", "신경망 8,000회, 배치 1, 시드 41"],
         ["학습률", lr],
@@ -220,6 +221,24 @@ def apply(j, day, selection):
             "기존 기준해를 철회했습니다.",
         ],
     ]
+    if selection:
+        revised = [
+            f"{m} {v['old']:.5g} → {v['rate']:.5g}"
+            for m, v in selection.items()
+            if v.get("factor", 1) != 1
+        ]
+        j["changes"].append(
+            [
+                "전역 표준화 이후 학습률",
+                "표준화 이전 탐색값",
+                ", ".join(revised) or "6종 모두 이전 값 유지",
+                (
+                    "변경 전 GeoTransolver E08 결과를 보존하고 새 ID로 대체합니다."
+                    if selection.get("geotransolver", {}).get("factor", 1) != 1
+                    else "표준화한 GeoTransolver E08의 설정을 유지합니다."
+                ),
+            ]
+        )
     j["conclusions"] = [
         "독립 시험 전에는 모델의 순위를 확정하지 않습니다.",
         "C-HiDeNN의 충돌·휴대폰 판정은 개발 분할에서의 정확도 부족입니다.",
