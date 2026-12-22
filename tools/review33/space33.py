@@ -38,7 +38,9 @@ def energies(G, F, wl, wm, error):
     return wl * np.trace(sym, axis1=1, axis2=2) ** 2 + 2 * wm * (sym**2).sum((1, 2))
 
 
-def decompose(x, cells, free, lam, mu, y, u, tags, nonlinear=False, solve=cholesky):
+def decompose(
+    x, cells, free, lam, mu, y, u, tags, nonlinear=False, solve=cholesky, *, point=None
+):
     # Linearized C3D10 strain norm of the field difference. For NLGEOM
     # measure sym(F_ref^T grad(delta u)), excluding geometric/follower work.
     n = cells[:, :4].max() + 1
@@ -107,7 +109,19 @@ def decompose(x, cells, free, lam, mu, y, u, tags, nonlinear=False, solve=choles
     region = {
         str(tag): float(full[tags == tag].sum() / full.sum()) for tag in set(tags)
     }
+    details = {}
+    if point is not None:
+        assert free[point, 2] and y[point, 2] != 0
+        sign = np.sign(y[point, 2])
+        # Signed components in the direction of the reference. These need
+        # not have the same sign, even though the energy terms are positive.
+        details = dict(
+            shortfall_mm=sign * error[point, 2],
+            outside_mm=sign * (error - inside)[point, 2],
+            inside_mm=sign * inside[point, 2],
+        )
     return dict(
+        **details,
         orthogonal_pct=100 * orth.sum() / full.sum(),
         in_space_pct=100 * fitting.sum() / full.sum(),
         closure=check,
