@@ -1,0 +1,17 @@
+{
+ "training_commit":"6ddac4ad6c239db3f9e4c8a4d9f0895d0389a90a",
+ "application_sha256":"8fb7697531dcb94498291d8da83ab581ba67a2c3b29ff0c4cc990f8bbeb7aa5a",
+ "data_sha256":"8f62b232c3f90ea4c3642bc03b354504e23db7032a3b8dd4c864dc0e16c11f78",
+ "manifest_sha256":"026213689ddce97fd6ceb7c405cd2b0b770bc62ed843e13849271779bd1daba6",
+ "example":"E08",
+ "ordered_models":["transolver","meshgraphnet","lite-5M"],
+ "rates":[0.0001,0.0008,0.0003],
+ "measure_updates":200, "schedule_updates":8000,
+ "batch":1,"seed":41,"num_workers":0,"pin_memory":false,
+ "resident_limit_bytes":1000000000,
+ "low_water_bytes":536870912,
+ "resume_bytes":805306368,
+ "mean_objective_relative_tolerance":0.05,
+ "absolute_floor":1e-8,
+ "references":["Kaggle","Kaggle","Oracle"]
+}
