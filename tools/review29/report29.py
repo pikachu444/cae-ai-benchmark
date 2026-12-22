@@ -92,6 +92,15 @@ def aggregate(n):
             + f" | {state['peak_allocated'] / 1e9:.3f} | {state['min_available'] / 1e9:.3f} |"
         )
     t += "\n\n근거는 `out/review27/validation.csv`, `out/review27/gpu/<id>/{initial,receipt,verified}.json`, `out/review25/device.jsonl`, `out/review29/registered.json`이다. 반경 사전등록은 `6661759`, 별도 전역 입력 규칙은 `ef08ec4`다.\n"
+    if joint and joint["decision"] == "adopt":
+        from datetime import datetime
+        from eta29 import render
+
+        cost = rd(D / "pc-forecast.json")
+        launch = rd(D / "global.json")
+        assert cost["at"] < launch["at"]
+        assert launch["decision"] == joint["decision"]
+        t += render(cost["estimate"], datetime.fromisoformat(launch["at"]).timestamp())
     return t
 
 
