@@ -142,6 +142,18 @@ def finish(whole, score, matched):
     return "passes" if score < matched else "insufficient"
 
 
+def windows(fields, ref):
+    """Disjoint intervals (0,10], (10,30], (30,60] with identical frame weights."""
+    assert ref.shape[0] == 120
+    scores = {}
+    for label, pred in fields.items():
+        assert pred.shape[0] == ref.shape[0]
+        for a, b in ((0, 20), (20, 60), (60, 120)):
+            err = pred[a:b] - ref[a:b]
+            scores[f"{label}_{a // 2}_{b // 2}_mm"] = float(np.sqrt(np.mean(err * err)))
+    return scores
+
+
 def impact():
     assert sha(REPLAY / "results.csv") == rd(REPLAY / "finished.json")["sha"]
     records = {a["key"]: a for a in rows(REPLAY / "results.csv")}
@@ -188,17 +200,40 @@ def impact():
             and topology == info["topology"]
             and key not in info["contributors"]
         )
+        previous = OLD / "contact" / ex
+        run = next(r for r in rows(previous / "results.csv") if r["key"] == key)
+        assert run["state"] == "complete" and run["ref"] == item["ref"]
+        assert sha(previous / (key + ".npz")) == run["result"]
         with (
+            np.load(previous / (key + ".npz")) as before,
             np.load(path / (key + ".npz")) as pred,
             np.load(root / (key + ".npz")) as base,
         ):
             np.testing.assert_array_equal(
                 pred["times"], np.r_[np.arange(121) * 0.5, 60.05]
             )
+            np.testing.assert_array_equal(before["times"], pred["times"])
+            previous_series = before["u"]
+            older = previous_series[1:121, mask]
             assert np.array_equal(base["mask"], mask)
             series = pred["u"]
             y = series[1:121, mask]
             assert y.shape == truth.shape and np.isfinite(y).all()
+            oldscore = measure(truth, older)
+            assert abs(out["old"] - oldscore["rel_pct"]) < 1e-8
+            out["old_rmse_mm"] = oldscore["rmse_mm"]
+            out.update(
+                windows(
+                    dict(
+                        old=older,
+                        model=y,
+                        zero=np.zeros_like(truth),
+                        train=base["mean"],
+                        matched=base["matched"],
+                    ),
+                    truth,
+                )
+            )
             for label, value in [
                 ("zero", 0),
                 ("train", base["mean"]),
@@ -215,6 +250,9 @@ def impact():
         obs = BASE / "out/field10" / (key + ".npz")
         assert sha(obs) == item["ref"]
         tool = actual["node_part"] == 2
+        out["old_peak_mm"], out["old_peak_ms"] = peak(
+            previous_series[:121, tool, 2].mean(1)
+        )
         out["peak_mm"], out["peak_ms"] = peak(series[:121, tool, 2].mean(1))
         with np.load(obs) as z:
             out["reference_mm"], out["reference_ms"] = peak(
