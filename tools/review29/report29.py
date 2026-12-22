@@ -114,6 +114,23 @@ def aggregate(n):
 - GeoTransolver E08의 검증 상대 L2 {score["case_pct"]:.3f}%는 구설정 이력이다. 기준선은 0 예측 {score["zero"]:.3f}%, 학습 평균 {score["train_mean"]:.3f}%, 절점 평균 {score["matched_mean"]:.3f}%다. 기존 필드와 체크포인트를 보존했다. 교체용 ID는 `{evidence["successor"]}`다.
 - 정적 휴대폰 09는 학습 설계 통계로 이미 표준화됐으므로 동적 변경에서 제외한다. 근거와 조건부 회수 절차는 STATIC29.md에 기록했다.
 """
+        from progress29 import verified_rows, lines
+
+        pair = verified_rows(D)[:2]
+        if len(pair) == 2:
+            a, b = pair
+            assert [a["arm"], b["arm"]] == ["control", "global_z"]
+            assert all(
+                (r["ex"], r["model"], r["seed"]) == ("E03", "meshgraphnet_ar", 41)
+                for r in pair
+            )
+            table = lines(pair)
+            assert len(table) == 3
+            t += "\n## 후속 대조 첫 쌍의 동일성 점검\n\n" + "\n".join(table)
+            t += f"""
+
+E03 MGN-AR 시드 41의 RMSE는 원설정 {a["case_mm"]:.3f} mm, 표준화 {b["case_mm"]:.3f} mm다. 두 실행 모두 같은 초기 가중치와 순서로 800회를 마쳤다. 이 쌍은 표준화 판정 기준에 미달했다. 두 예제·두 시드의 전체 대조는 계속하며 다른 모델에 이 결과를 적용하지 않는다. 후속 대조의 진행표는 STATUS.md와 `out/review29/validation.csv`에 남긴다.
+"""
     return t
 
 
