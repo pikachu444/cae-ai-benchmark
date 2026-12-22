@@ -67,6 +67,15 @@ def csv_checks(waves):
 
 def check(final):
     config = rd(B / "released.json") if final else None
+    pending = set()
+    if final and (B / "paired.json").exists():
+        full = rd(B / "paired.json")
+        assert full["released_sha"] == sha(B / "released.json")
+        assert (full["jobs"], full["basis"]) == (config["jobs"], config["basis"])
+        config = full
+    elif final:
+        pending = set(config["deferred"])
+        assert pending <= {"geotransolver"}
     waves = [PILOT] if not final else list(config["basis"])
     controls, scores, costs, clock = csv_checks(waves)
     if final:
@@ -74,6 +83,12 @@ def check(final):
         for w in waves:
             assert config["basis"][w] == sha(R / w / "verified.json")
     print("800-update work: count, T4 h, session quota h", costs)
+    print(
+        "validation compute GPU-h",
+        sum(t[1] for t in costs.values()),
+        "session quota h",
+        sum(t[2] for t in costs.values()),
+    )
     for m in NEMO:
         rates = {
             lr: mean(float(cells[e]["case_pct"]) for e in EX)
@@ -99,7 +114,7 @@ def check(final):
             if ex in ("E07", "E10"):
                 b &= val < float(r["matched_mean"])
             old = controls.get((m, lr, ex))
-            if not old:
+            if not old or m in pending:
                 continue
             f = B / "native" / (r["id"] + ".json")
             native = rd(f)
@@ -123,7 +138,11 @@ def check(final):
             chosen = config["selection"][m]
             assert chosen["rate"] == lr and chosen["a"] is a and chosen["b"] == b
             assert chosen["passed"] == (a is True and b)
-            assert averages == [chosen["old_avg"], chosen["new_avg"]]
+            if m in pending:
+                assert not b and not chosen["passed"] and chosen["new_avg"] is None
+                averages = [mean(controls[m, lr, e]["score"] for e in EX), "pending"]
+            else:
+                assert averages == [chosen["old_avg"], chosen["new_avg"]]
         print(m, lr, "same cadence", averages, "common", vals, "A", a, "B", b)
     if final:
         jobs = [s for row in config["jobs"] for s in row["jobs"]]

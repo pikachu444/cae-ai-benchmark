@@ -15,7 +15,7 @@ from context import V, commit, dump, now, rd, rows, sha, table
 
 sys.path.insert(0, str(V / "tools/review16"))
 from baselines16 import digest, read
-from gate16 import EX, NEMO, PILOT, RATES, SEARCH, D, R, decision, read_scores
+from gate16 import EX, NEMO, PILOT, RATES, D, R, read_scores
 from local16 import data
 
 
@@ -109,10 +109,14 @@ def report(mode):
     rates = RATES
     waves = [PILOT]
     if mode == "selected":
-        chosen = decision()
-        assert chosen == rd(D / "released.json")["selection"]
+        sys.path.insert(0, str(V / "tools/decision16"))
+        from decide import decision as revised_decision
+
+        report = rd(D / "decision/released.json")
+        chosen = revised_decision(report["deferred"])
+        assert chosen == report["selection"]
         rates = {k: v["rate"] for k, v in chosen.items()}
-        waves.append(SEARCH)
+        waves = list(report["basis"])
     selected = {
         (row["model"], row["ex"]): (wave, row)
         for wave in waves
