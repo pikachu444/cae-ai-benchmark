@@ -30,3 +30,9 @@ def test_initial_velocities_and_chord_refinement():
         x = problem(f"mass{i}")
         assert f"        17\n{i:10d}\n*INITIAL_VELOCITY" in x
     assert len(problem("spin2")) > len(problem("spin"))
+
+
+def test_rotating_skew_quad():
+    deck = problem("spin4")
+    assert deck.count("*BOUNDARY_PRESCRIBED_MOTION_SET") == 8
+    assert "7.0000000000" in deck

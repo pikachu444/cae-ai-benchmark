@@ -26,6 +26,7 @@ CASES = (
     "mass2",
     "mass3",
     "spin2",
+    "spin4",
 )
 MAT = [
     7.85e-6,
@@ -85,6 +86,8 @@ def problem(case):
     xy = [(0, 0), (10, 0), (10, 10), (0, 10)]
     x = [(a, b, 0.0) for a, b in xy]
     cells = [(1, 1, 2, 3, 4)]
+    if case == "spin4":
+        x[2] = (7.0, 10.0, 0.0)
     if case in ("spin", "tri", "spin2") or case.startswith("mass"):
         x = x[:3]
         cells = [(1, 1, 2, 3, 3)]
@@ -167,9 +170,9 @@ def problem(case):
             + row(17)
             + row(0, 0, 1)
         )
-    if case in ("spin", "spin2"):
+    if case in ("spin", "spin2", "spin4"):
         # All 3 nodes follow the same rigid rotation about z. Chord error O(dtheta^2).
-        s += fix([1, 2, 3], "001110")
+        s += fix(range(1, len(x) + 1), "001110")
         for i, (a, b, _) in enumerate(x, 1):
             s += nodeset(10 + i, [i])
             for dof in (1, 2):
