@@ -35,6 +35,12 @@ def source():
         .replace("import node25 as node", "import serial29 as node"),
         "method29.py": (CURRENT / "method29.py").read_text(),
     }
+    code["serial29.py"] = code["serial29.py"].replace(
+        'launcher=package["launcher"]', 'launcher=package["selection29"]["code"]'
+    )
+    code["station29.py"] = code["station29.py"].replace(
+        'launcher=app["launcher"]', 'launcher=app["selection29"]["code"]'
+    )
     for name, script in code.items():
         compile(script, name, "exec")
     return code
