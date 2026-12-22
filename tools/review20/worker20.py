@@ -14,6 +14,11 @@ import psutil
 RULE = read(ROOT / "policy.json")
 os.environ.update(
     CUDA_MODULE_LOADING="LAZY",
+    # Match the offline Kaggle launcher in src/runtime8.py, including MGN sum_efeat.
+    TORCH_COMPILE_DISABLE="1",
+    OPENBLAS_NUM_THREADS="1",
+    HF_HUB_OFFLINE="1",
+    WANDB_MODE="offline",
     MKL_NUM_THREADS="1",
     OMP_NUM_THREADS="1",
     WANDB_DISABLED="true",
