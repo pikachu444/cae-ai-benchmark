@@ -66,6 +66,24 @@ class Evidence(unittest.TestCase):
         self.assertEqual(summary["other_ws_delta"], 0)
         self.assertTrue(summary["prior_to_launch"])
 
+    def test_render_existing_devices(self):
+        import snapshot25
+        from unittest.mock import patch
+
+        with (
+            patch.object(snapshot25, "signed", return_value=signed(rd(LEDGER))),
+            patch.object(snapshot25, "rd", wraps=rd) as loader,
+        ):
+            # A fresh report and an unchanged registry must agree.
+            if rd(snapshot25.OUT / "summary.json")["certified"] != len(
+                signed(rd(LEDGER))
+            ):
+                self.skipTest("new score received since last publication")
+            text = snapshot25.render()
+            self.assertIn("| MGN | Kaggle T4", text)
+            self.assertIn("| lite-5M | RTX3060", text)
+            self.assertTrue(loader.called)
+
     def test_only_main(self):
         data = signed(rd(LEDGER))
         self.assertGreaterEqual(len(data), 8)

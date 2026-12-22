@@ -169,13 +169,18 @@ def projected(q, scores, cost, clock):
     for r in scores:
         if r["machine"] == "RTX3060" and r["ex"] == "E08":
             ref[r["model"]] = r["wall_s"] / 8000
-    x = live["state"]
+    x = live.get("state", {"step": 0})
     key = live["key"]
     if x["step"] > 0 and jobs[key]["stage"] == "training":
         steps[key] = x["step"]
-        ref[jobs[key]["spec"]["model"]] = max(
-            0.001, (x["at"] - live["job"]["started"]) / x["step"]
+        # Startup is paid once. Keep later waits and all validation in the service rate.
+        model = jobs[key]["spec"]["model"]
+        ready = next(
+            (e["t"] for e in live["events"] if e["kind"] == "ready"),
+            live["job"]["started"],
         )
+        if x["step"] >= 200:
+            ref[model] = max(0.001, (x["at"] - ready) / x["step"])
     size = rd(Y / "mesh/sizes.json")
     weight = defaultdict(float)
     remain = {}
