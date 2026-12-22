@@ -1,0 +1,25 @@
+import numpy as np
+from coupon33 import problem, tube, CASES
+import pytest
+
+
+def test_case_limits():
+    assert len(CASES) <= 16
+    for case in CASES:
+        s = problem(case)
+        assert s.endswith("*END\n") and s.count("*MAT_PIECEWISE") == 1
+    with pytest.raises(ValueError):
+        problem("test")
+
+
+def test_tube():
+    x, c = tube()
+    p = x[c]
+    normals = np.cross(p[:, 1] - p[:, 0], p[:, 3] - p[:, 0])
+    assert (normals * p.mean(1)).sum(1).min() > 0
+    assert len(c) == 96 and c.max() == len(x) - 1
+
+
+def test_weld_control():
+    w = problem("weld").split("*NODE\n")[1].split("*SET_NODE_LIST")[0]
+    assert w == problem("free").split("*NODE\n")[1].split("*SET_NODE_LIST")[0]
