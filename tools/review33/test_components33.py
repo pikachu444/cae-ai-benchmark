@@ -17,3 +17,12 @@ def test_no_out_of_plane_index_mixup():
     x = np.zeros((1, 114))
     x[0, 113] = 5
     assert summarize("bounce", x, x)[1][0] == 1
+
+
+def test_locality_does_not_change_elements():
+    from strip33 import individual
+
+    local = individual("tube")
+    for i in (0, 1, 4, 6, 7, 8):
+        np.testing.assert_array_equal(local[i], domain("tube")[i])
+    assert np.all(np.diff(local[2]) == 4)
