@@ -64,6 +64,7 @@ def measure(index, revision):
         spec=spec,
         limit=200,
         policy=sha(ROOT / "policy.json"),
+        lazy=sha(ROOT / "lazy20.py"),
         worker=sha(ROOT / "worker20.py"),
         controller=sha(ROOT / "probe20.py"),
         prepared=sha(ROOT / "E08.ready.json"),
@@ -76,6 +77,8 @@ def measure(index, revision):
             proc = subprocess.Popen(
                 [
                     sys.executable,
+                    "-X",
+                    "utf8",
                     "-Bu",
                     str(ROOT / "worker20.py"),
                     str(path / "run.json"),

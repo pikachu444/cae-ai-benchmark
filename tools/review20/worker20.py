@@ -145,6 +145,11 @@ def run(path, attempt):
 
     torch.set_num_threads(1)
     assert torch.cuda.device_count() == 1 and "3060" in torch.cuda.get_device_name()
+    assert sys.flags.utf8_mode and config["lazy"] == sha(ROOT / "lazy20.py")
+    if spec["model"] in ("meshgraphnet", "transolver"):
+        import lazy20
+
+        lazy20.setup()
     import shell16
 
     assert Path(shell16.__file__).resolve().parent == ROOT / "package/src"
