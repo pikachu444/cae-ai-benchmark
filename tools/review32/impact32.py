@@ -61,10 +61,16 @@ def run(row, folder, lib, step):
             raise
         state = tb.tb_frame.f_locals
         diag, pred = state["diag"], state["pred"]
-        info = decode(state["rc"], diag)
-        n = info["frame"]
-        stop_time = failure_ms(a["time"], step, diag, n)
-        reason = info["trigger"]
+        if state["rc"] < -1000:
+            n = -1000 - state["rc"]
+            assert 0 < n < len(diag)
+            stop_time = diag[n, 1]
+            reason = "exception_before_drift"
+        else:
+            info = decode(state["rc"], diag)
+            n = info["frame"]
+            stop_time = failure_ms(a["time"], step, diag, n)
+            reason = info["trigger"]
     else:
         n = len(a["time"])
         stop_time = 60.05
@@ -81,7 +87,8 @@ def run(row, folder, lib, step):
     )
     last = min(n, len(diag) - 1)
     out.update(
-        cycles=int(diag[last, 0]) + (n < len(diag)),
+        cycles=int(diag[last, 0])
+        + (n < len(diag) and reason != "exception_before_drift"),
         ratio=diag[last, 8],
         platen_mm=diag[last, 6],
         self_fraction=diag[last, 9],
@@ -118,7 +125,7 @@ def main(ex):
         name: sha(SOL / name) for name in ("impact_shell.cpp", "impact_assembly.cpp")
     }
     frozen = pin()
-    folder = D / ex
+    folder = D / "contact" / ex
     record(
         folder,
         dict(
@@ -130,9 +137,28 @@ def main(ex):
         ),
     )
     lib = folder / "assembly.so"
-    build(lib)
+    from trace32 import instrumentation
+
+    traced = instrumentation((SOL / "impact_assembly.cpp").read_text())
+    traced = traced.replace(
+        "t=times[frame];",
+        't=times[frame]; if(frame%10==0)fprintf(stderr,"time_ms=%g cycles=%d\\n",t,cycles);',
+    )
+    logsrc = folder / "instrumented.cpp"
+    logsrc.write_text(traced)
+    subprocess.run(
+        [
+            *rd(DEST / "lock.json")["settings"]["compiler"],
+            "-I",
+            str(SOL),
+            str(logsrc),
+            "-o",
+            str(lib),
+        ],
+        check=True,
+    )
     assert src == {k: sha(SOL / k) for k in src}
-    dump(folder / "build.json", dict(library=sha(lib)))
+    dump(folder / "build.json", dict(library=sha(lib), trace=sha(logsrc)))
     results = []
     for row in train:
         if (D.parent / "STOP").exists():

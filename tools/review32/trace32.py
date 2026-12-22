@@ -63,18 +63,29 @@ def main(key):
     assert row["split"] == "train"
     prior = rd(D / key[1:3] / "run.json")["config"]
     out = D / "trace" / key
+    out.mkdir(parents=True, exist_ok=True)
     for name, digest in prior["files"].items():
-        assert sha(SOL / name) == digest
+        data = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(HA),
+                "show",
+                prior["solver"] + ":src/hidennbench/solvers/" + name,
+            ]
+        )
+        (out / name).write_bytes(data)
+        assert sha(out / name) == digest
     step = prior["pinned"]["step"]
-    record(out, dict(original=prior, train=key, solver=commit(HA)))
+    record(out, dict(original=prior, train=key, solver=prior["solver"]))
     src = out / "trace.cpp"
-    src.write_text(instrumentation((SOL / "impact_assembly.cpp").read_text()))
+    src.write_text(instrumentation((out / "impact_assembly.cpp").read_text()))
     lib = out / "trace.so"
     subprocess.run(
         [
             *rd(DEST / "lock.json")["settings"]["compiler"],
             "-I",
-            str(SOL),
+            str(out),
             str(src),
             "-o",
             str(lib),
