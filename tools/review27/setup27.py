@@ -16,9 +16,9 @@ from context import V, commit, dump, now, rd, sha
 
 D = V / "out/review27"
 B = Path(__file__).resolve().parent
-GPU = D / "laptop"
+GPU = D / "gpu"
 CPU = D / "cpu"
-NODE = CMD.replace(" -Bu node25.py", " -X utf8 -Bu node27.py")
+NODE = CMD.replace(" -Bu node25.py", " -X utf8 -Bu gpu27.py")
 RULE = V / "docs/PROTOCOL27.md"
 
 
@@ -45,8 +45,10 @@ def remote(action, k, *args):
 
 
 def prepare(seed):
-    assets = [D / x for x in ["shell27.py", "geo_adapter27.py", "node27.py"]]
-    initial = rd(D / "initial.json")
+    assets = [D / x for x in ["shell27.py", "geo_fixed27.py", "gpu27.py"]]
+    initial = rd(D / f"initial27-{seed}.json")
+    assets.append(D / f"initial27-{seed}.pt")
+    assert sha(assets[-1]) == initial["sha"]
     out = []
     for k, ex, arm in names(seed):
         root = GPU / k
@@ -70,7 +72,7 @@ def prepare(seed):
             arm=arm,
             scales=profile,
             order=sequence(seed, e, ex),
-            initial=initial[ex] if seed == 41 else None,
+            initial=initial["initial"],
             protocol=sha(RULE),
         )
         app["files"].update({p.name: sha(p) for p in assets})
@@ -128,20 +130,13 @@ def validate(seed):
 
 def install():
     check_gate()
-    assert not (D / "initial.json").exists()
-    dump(
-        D / "initial.json",
-        {
-            ex: rd(Q / "geo" / ex / "control/initial.json")["initial"]
-            for ex in ("E03", "E10")
-        },
-    )
-    assets = []
+    assert (D / "shell27.py").read_text() == shell() and (
+        D / "verify27.py"
+    ).read_text() == verify()
+    assets = [D / "initial27-41.pt", D / "initial27-42.pt"]
     for file, fn in [
-        ("node27.py", worker),
-        ("geo_adapter27.py", adapter),
-        ("shell27.py", shell),
-        ("verify27.py", verify),
+        ("gpu27.py", worker),
+        ("geo_fixed27.py", adapter),
     ]:
         p = D / file
         source = fn()

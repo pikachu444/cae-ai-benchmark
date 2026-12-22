@@ -32,6 +32,10 @@ def initialize(root,app,spec,device):
     assert spec["role"]=="pilot" and spec["updates"]==800 and spec["rate"]==5e-5
     torch.set_float32_matmul_precision("highest")
     trial=Shell16(root/"cases",spec,device,{})
+    weight=root/("initial27-"+str(spec["seed"])+".pt")
+    loaded=torch.load(weight,map_location="cpu",weights_only=True)
+    trial.model.load_state_dict(loaded,strict=True)
+    del loaded
     init=signature(trial.model)
     for p in trial.model.parameters():
         if p.is_floating_point():
@@ -59,7 +63,7 @@ def worker():
     t = (
         windows_source()
         .replace("main25", "geo25")
-        .replace("node25.py", "node27.py")
+        .replace("node25.py", "gpu27.py")
         .replace("approved25-", "approved27-")
         .replace("8000", "800")
         .replace('spec["role"] == "main"', 'spec["role"] == "pilot"')
@@ -71,7 +75,7 @@ def worker():
     b = t.index("    assert all(trial.meta", a)
     t = (
         t[:a]
-        + """    from geo_adapter27 import initialize
+        + """    from geo_fixed27 import initialize
     trial,checks=initialize(ROOT,package,spec,"cuda")
     if attempt:
         assert read(work/"initial.json")==json.loads(json.dumps(checks))
@@ -92,7 +96,7 @@ def worker():
         assert not torch.cuda.is_available()
         import lazy20
         lazy20.setup()
-        from geo_adapter27 import initialize
+        from geo_fixed27 import initialize
         spec=package["jobs"][args[0]]
         inputs(package,spec["ex"])
         trial,checks=initialize(ROOT,package,spec,"cpu")
