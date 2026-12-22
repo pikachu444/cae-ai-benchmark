@@ -13,7 +13,11 @@ C = ROOT.parent / "components"
 
 
 def reference(name):
-    d = ROOT / ("b" if name.startswith("mass") or name == "spin2" else "a") / name
+    d = (
+        ROOT
+        / ("b" if name.startswith("mass") or name in ("spin2", "spin4") else "a")
+        / name
+    )
     assert (
         rd(d / "outcome.json")["normal"]
         and sha(d / "probe.k") == rd(d / "run.json")["config"]["deck"]
@@ -29,6 +33,8 @@ def domain(case):
     if case in ["tri", "spin"]:
         x = x[:3]
         q[0, -1] = 2
+    if case == "spin4":
+        x[2, 0] = 7.0
     if case == "bend":
         x = np.vstack([x, [[20, 0, 0], [20, 10, 0]]])
         q = np.vstack([q, [1, 4, 5, 2]])
@@ -63,6 +69,7 @@ def domain(case):
 def compute(case, lib, times, step):
     modes = {
         "spin": 0,
+        "spin4": 0,
         "stretch": 1,
         "tri": 1,
         "bend": 2,
@@ -100,6 +107,7 @@ def summarize(case, oc, u):
 def run(tag, options):
     d = C / tag
     ds = ["spin", "stretch", "tri", "bend", "free", "weld", "tube", "bounce"]
+    ds = ["spin4"] if tag == "skew" else ds + ["spin4"]
     refs = {
         k: reference(k)
         for k in ds + ["spin2", "bend3", "bend7", "mass1", "mass2", "mass3"]
@@ -145,6 +153,9 @@ def run(tag, options):
             )
         )
         table(d / "scalars.csv", items)
+    if tag == "skew":
+        dump(d / "finished.json", dict(at=now(), sha=sha(d / "scalars.csv")))
+        return
     tri = np.load(d / "tri.npz")["model"]
     aux = dict(
         triangle_masses=tri[0, 8:11].tolist(),

@@ -10,6 +10,10 @@ extern "C" int probe33(
     try {
         Shape model(n,m,X,Q,ptr,idx,fixed,grad,area,h,material);
         vector<V> x(X,X+n),v(n),f(n);
+#ifdef HIDENN_WELD_SPIN
+        vector<WeldSpin> joints;
+        if(mode==5)joints.emplace_back(model,0,4);
+#endif
         double mass=0;
         for (double value:model.mass) mass+=value;
         // Velocity pulse only on one free corner of the upper sheet.
@@ -50,12 +54,17 @@ extern "C" int probe33(
                 if(frame==0 || mode<=2) continue;
                 double kick=.5*(prior+dt);
                 if(mode==3){
-                    double reaction=barrier(model,plate,x.data(),v.data(),f.data(),z,vz,peak,model.elastic);
+                    double reaction=barrier(model,plate,x.data(),v.data(),f.data(),z,vz,peak,model.elastic,tool_mass/4);
                     vz+=reaction*kick/tool_mass;
                     z+=vz*dt;
                 }else{
                     for(int i:model.active) if(!fixed[i]){
                         v[i]+=f[i]*(kick/model.mass[i]);
+                    }
+#ifdef HIDENN_WELD_SPIN
+                    for(auto &joint:joints)joint.project(x.data(),v.data());
+#endif
+                    for(int i:model.active) if(!fixed[i]){
                         x[i]+=v[i]*dt;
                     }
                     if(mode==5){
