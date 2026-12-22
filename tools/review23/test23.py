@@ -144,9 +144,10 @@ class AllRecords(unittest.TestCase):
         self.assertNotAlmostEqual(v["v8000"], v["common_pct"])
         self.assertAlmostEqual(v["drop2000"], 100 * (1 - v["v8000"] / v["v6000"]))
 
-    def test_current_five(self):
+    def test_recorded_six(self):
         for e, m, a, b in [
             ("E01", "transolver", 1.53, 0.80),
+            ("E03", "transolver", 10.57, 1.04),
             ("E08", "transolver", 2.85, 1.30),
             ("E08", "meshgraphnet", 3.74, 1.43),
             ("E09", "meshgraphnet", 5.21, 1.29),
