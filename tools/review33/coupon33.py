@@ -22,6 +22,10 @@ CASES = (
     "free",
     "tube",
     "bounce",
+    "mass1",
+    "mass2",
+    "mass3",
+    "spin2",
 )
 MAT = [
     7.85e-6,
@@ -81,7 +85,7 @@ def problem(case):
     xy = [(0, 0), (10, 0), (10, 10), (0, 10)]
     x = [(a, b, 0.0) for a, b in xy]
     cells = [(1, 1, 2, 3, 4)]
-    if case in ("spin", "tri"):
+    if case in ("spin", "tri", "spin2") or case.startswith("mass"):
         x = x[:3]
         cells = [(1, 1, 2, 3, 3)]
     if case in ("weld", "free"):
@@ -156,7 +160,14 @@ def problem(case):
         )
     if case == "tri":
         s += fix([1], "111111") + fix([2, 3], "011111") + path(11, [2, 3], 1, 0.1)
-    if case == "spin":
+    if case.startswith("mass"):
+        s += (
+            nodeset(17, [int(case[-1])])
+            + "*INITIAL_VELOCITY\n"
+            + row(17)
+            + row(0, 0, 1)
+        )
+    if case in ("spin", "spin2"):
         # All 3 nodes follow the same rigid rotation about z. Chord error O(dtheta^2).
         s += fix([1, 2, 3], "001110")
         for i, (a, b, _) in enumerate(x, 1):
@@ -164,7 +175,7 @@ def problem(case):
             for dof in (1, 2):
                 l = 100 * i + dof
                 s += "*DEFINE_CURVE\n" + row(l)
-                for f in np.linspace(0, 1, 201):
+                for f in np.linspace(0, 1, 401 if case == "spin2" else 201):
                     theta = f * math.pi / 2
                     val = (
                         a * (math.cos(theta) - 1) - b * math.sin(theta),

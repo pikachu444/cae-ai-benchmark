@@ -23,3 +23,10 @@ def test_tube():
 def test_weld_control():
     w = problem("weld").split("*NODE\n")[1].split("*SET_NODE_LIST")[0]
     assert w == problem("free").split("*NODE\n")[1].split("*SET_NODE_LIST")[0]
+
+
+def test_initial_velocities_and_chord_refinement():
+    for i in (1, 2, 3):
+        x = problem(f"mass{i}")
+        assert f"        17\n{i:10d}\n*INITIAL_VELOCITY" in x
+    assert len(problem("spin2")) > len(problem("spin"))
