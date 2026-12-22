@@ -49,3 +49,12 @@ class TestSealed(unittest.TestCase):
             self.assertEqual(sha(home / "archive" / item.name), marks[item])
             with self.assertRaises(AssertionError):
                 persist(home / "complete.json", {"a": 3})
+
+
+class WindowsBoot(unittest.TestCase):
+    def test_clock_jitter(self):
+        from continuous26 import same_boot
+
+        self.assertTrue(same_boot(1797465530.3258567, 1797465530.325881))
+        self.assertFalse(same_boot(None, 1797465530.325881))
+        self.assertFalse(same_boot(123.0, 124.0))

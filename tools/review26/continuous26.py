@@ -155,6 +155,12 @@ def snapshot(digest, wave, snap):
     dump(CURRENT, dict(at=now(), **snap))
 
 
+def same_boot(first, second):
+    # Windows derives psutil boot time from wall clock minus uptime. Independent
+    # reads of the same boot jitter by fractions of a millisecond.
+    return first is not None and abs(first - second) < 1.0
+
+
 def monitor(digest):
     wave = check_wave(digest)
     proc = None
@@ -171,7 +177,7 @@ def monitor(digest):
             snapshot(digest, wave, s)
             connection(False)
             offline = 0
-            if last_boot != s["boot"]:
+            if not same_boot(last_boot, s["boot"]):
                 count = 0
                 last_boot = s["boot"]
             count = 0 if s["active"] else count + 1
@@ -201,11 +207,11 @@ def monitor(digest):
                     before = max(rd(path)["boot"] for path in launches)
                     if (
                         not any(x.get("job") for x in s["states"].values())
-                        and before == s["boot"]
+                        and same_boot(before, s["boot"])
                     ):
                         raise RuntimeError("previous launch delivery unknown, no retry")
                 ok = verified_start(digest)
-                if ok["boot"] != s["boot"]:
+                if not same_boot(ok["boot"], s["boot"]):
                     count = 0
                     continue
                 proc = submit(digest, len(launches), ok["boot"])
