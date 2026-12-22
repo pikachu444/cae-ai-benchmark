@@ -111,6 +111,8 @@ def record_validation(job, result, metrics, clock):
     )
     assert result["config_sha256"] == metrics["config"]
     assert ("3060" if machine == PC else "T4") in result["device"]
+    assert clock.get("updates", result["updates"]) == result["updates"]
+    clock = {k: v for k, v in clock.items() if k != "updates"}
     row = dict(
         machine=machine,
         device=result["device"],
