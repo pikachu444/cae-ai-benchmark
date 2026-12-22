@@ -1,0 +1,126 @@
+"""Review only signed, completed pairs. Publish aggregates, never prediction fields."""
+
+import sys, time
+from statistics import median
+from context import V, rd, sha, now, dump, commit, rows
+from decision27 import decide
+from global29 import D, P, verified
+from telemetry25 import stream
+from report25 import stamp
+from assign28 import F, K
+from lane25 import LEDGER, OUT
+
+
+def radius(source):
+    actual = []
+    for v in source:
+        w = P / "gpu" / v["id"]
+        rec = rd(w / "receipt.json")
+        assert all(str(rec[k]) == x for k, x in v.items())
+        assert rec["proof"] == sha(w / "verified.json") and rec["config"] == sha(
+            w / "run.json"
+        )
+        proof = rd(w / "verified.json")
+        assert proof["result"] == sha(w / "result.json")
+        assert (
+            rec["case_pct"] == proof["scored"]["case_pct"]
+            and rec["case_mm"] == proof["scored"]["case_mm"]
+        )
+        for name in ("zero", "train_mean", "matched_mean"):
+            assert abs(rec[name] - proof["scored"][name]) < 1e-7
+        actual.append(rec)
+    return decide(actual), actual
+
+
+def aggregate(n):
+    source = rows(P / "validation.csv")[:n]
+    assert len(source) == n and n in (6, 12)
+    results, items = radius(source)
+    proof = rd(P / ("decision-%s.json" % (41 if n == 6 else 42)))
+    assert all(results[k] == proof[k] for k in results)
+    joint = verified() if n == 12 else None
+    t = "\n".join(
+        [
+            "# GeoTransolver 검증 대조",
+            "",
+            "동적 E03·E10, 노트북 RTX 3060, FP32, 배치 1, LR 5e-5, 800회. 같은 예제·시드 안에서 가중치 초기값과 학습 순서의 해시, 검증 설계, 평가 시점, 변형체 마스크를 대조했다. 변위는 mm 단위로 역변환한 뒤 공통 채점했다. E03 시드 41은 탐색적이다. E03 절점 평균은 같은 연결 설계쌍이 두 개뿐이므로 참고용이다. 독립 시험 순위에 포함하지 않는다.",
+            "",
+            "| 예제 | 시드 | 조건 | 상대 L2 % | 원설정 대비 개선 % | RMSE mm | 0 % | 학습 평균 % | 절점 평균 % | 훈련 초/회 | 벽시계 분 |",
+            "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for r in items:
+        base = next(
+            v
+            for v in items
+            if v["ex"] == r["ex"] and v["seed"] == r["seed"] and v["arm"] == "control"
+        )
+        improve = 100 * (1 - r["case_pct"] / base["case_pct"])
+        t += f"\n| {r['ex']} | {r['seed']} | {r['arm']} | {r['case_pct']:.3f} | {improve:+.2f} | {r['case_mm']:.3f} | {r['zero']:.3f} | {r['train_mean']:.3f} | {r['matched_mean']:.3f} | {r['seconds'] / 800:.4f} | {r['wall_s'] / 60:.2f} |"
+    d = results["delta_pct"]
+    what = {
+        "repeat": "시드 42의 세 조건을 모두 반복한다",
+        "retain": "원설정 반경을 유지한다",
+        "adopt": "학습 이웃 거리 반경을 채택한다",
+    }[results["decision"]]
+    t += f"\n\n반경 개선율은 E03 {d['E03']:+.2f}%, E10 {d['E10']:+.2f}%다. 사전에 정한 기준에 따라 {what}."
+    if joint:
+        t += " 전역 입력은 " + (
+            "네 쌍이 모두 통과해 표준화를 채택한다. 다른 여섯 모델을 각각 대조한다."
+            if joint["decision"] == "adopt"
+            else "네 쌍 모두 5% 이상이라는 조건을 만족하지 못해 현행을 유지한다."
+        )
+    else:
+        t += " 전역 입력 표준화의 판정은 두 번째 시드까지 기다린다."
+    t += "\n\n## 장비 상태\n\n동일 모델의 비교에서 GPU 클록과 전력 제한의 영향을 분리할 수 없어 시간을 알고리즘 효율 순위로 해석하지 않는다. 아래는 각 실행의 벽시계 구간에 포함된 보드 표본이다.\n\n| 예제 | 시드 | 조건 | 표본 | GPU 중앙 % | SM 중앙 MHz | 전력 중앙 W | 최대 할당 GB | 최저 여유 GB |\n|---|---:|---|---:|---:|---:|---:|---:|---:|"
+    frames = list(stream(OUT / "device.jsonl"))
+    for r in items:
+        w = P / "gpu" / r["id"]
+        start = rd(w / "run.json")["started"]
+        end = rd(w / "result.json")["ended"]
+        state = rd(w / "state.json")
+        seen = [f for f in frames if start <= float(f["t"]) <= end]
+        cells = []
+        for key in ["utilization.gpu", "clocks.sm", "power.draw"]:
+            values = [
+                float(f[key]) for f in seen if str(f[key]).replace(".", "").isdigit()
+            ]
+            cells.append(f"{median(values):.1f}" if values else "미측정")
+        t += (
+            f"\n| {r['ex']} | {r['seed']} | {r['arm']} | {len(seen)} | "
+            + " | ".join(cells)
+            + f" | {state['peak_allocated'] / 1e9:.3f} | {state['min_available'] / 1e9:.3f} |"
+        )
+    t += "\n\n근거는 `out/review27/validation.csv`, `out/review27/gpu/<id>/{initial,receipt,verified}.json`, `out/review25/device.jsonl`, `out/review29/registered.json`이다. 반경 사전등록은 `6661759`, 별도 전역 입력 규칙은 `ef08ec4`다.\n"
+    return t
+
+
+def status(n):
+    jobs = [x for x in rd(LEDGER)["jobs"].values() if x["spec"]["role"] == "main"]
+    done = sum(x["stage"] in ("verified", "investigate") for x in jobs)
+    a, b = rd(K / "progress.json"), rd(F / "progress.json")
+    phone = rd(V.parents[1] / "Phase02/geometry_v2/out/blind28/phone/progress.json")
+    text = f"### 29차 검증 진행 · {stamp(time.time())} KST\n\n이 절이 앞선 28차 이하 과거 배정과 예상 시각을 대체한다. 8,000회 본실행 검증 {done}/102건, 대조 {n}/12건. 휴대폰 별도 기준해 {phone['n']}/20건 봉인, 채점 0건. Kaggle 1 {a['state']} (STOP 유지), 2 {b['state']} (09 세 건). 총 잔여표는 docs/REVIEW28.md를 참조한다.\n\n"
+    return text + aggregate(n).replace(
+        "# GeoTransolver", "#### GeoTransolver", 1
+    ).replace("## 장비 상태", "#### 장비 상태")
+
+
+if __name__ == "__main__":
+    n = int(sys.argv[1])
+    content = aggregate(n)
+    path = V / "docs/REVIEW29.md"
+    if sys.argv[2:] == ["--check"]:
+        assert content == path.read_text()
+    else:
+        assert sys.argv[2:] == ["--render"]
+        path.write_text(content)
+        temp = D / "status.tmp"
+        temp.write_text(status(n))
+        temp.replace(V / "out/status00-!0000000000029.md")
+        dump(
+            D / f"report{n}.json",
+            dict(
+                at=now(), code=commit(), proof=sha(path), count=n, source=sha(__file__)
+            ),
+        )
