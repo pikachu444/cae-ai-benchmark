@@ -35,3 +35,19 @@ def test_eta_mesh():
     assert (
         hourly(dict(model="mock", ex="E10", updates=8000), {"mock": 0.225}, sizes) == 1
     )
+
+
+def test_deployed_assets_bound_to_pilot_and_roster(tmp_path):
+    from handoff33 import verify_files, sha
+
+    root = tmp_path / "continuation"
+    root.mkdir()
+    files = [root / "method29.py", root / "serial29.py", tmp_path / "injection29.py"]
+    for file in files:
+        file.write_text(file.name)
+    signatures = {f.name: sha(f) for f in files}
+    manifest = dict(files=signatures.copy())
+    verify_files(signatures, manifest, root)
+    files[2].write_text("stale")
+    with pytest.raises(AssertionError):
+        verify_files(signatures, manifest, root)

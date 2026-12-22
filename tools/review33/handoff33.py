@@ -159,6 +159,15 @@ def eta(specs, jobs, at, step):
     )
 
 
+def verify_files(assets, manifest, root=ROOT):
+    # injection29 is shared with the completed pilots. All other files are
+    # staged in the immutable continuation directory.
+    assert {"injection29.py", "method29.py", "serial29.py"}.issubset(assets)
+    for name, digest in assets.items():
+        source = root.parent if name == "injection29.py" else root
+        assert sha(source / name) == digest == manifest["files"][name]
+
+
 def check():
     from selection29 import final_decisions
 
@@ -186,7 +195,13 @@ def check():
     assert sha(PC / KEY / "manifest.json") == first["manifest"]
     assert first["step"] > 0 and first["key"] == KEY
     manifest = rd(PC / KEY / "manifest.json")
+    verify_files(sign["assets"], manifest)
+    assert manifest["pc_owner"] == KEY and manifest["session"] == first["session"]
+    assert manifest["commit"] == first["commit"] == start["commit"]
+    assert start["spec"] == spec and start["machine"] == "RTX3060"
     profile = active(spec, manifest["selection29"], manifest["examples"]["E08"])
+    assert profile == rd(PILOT / "calibration/E08.json")
+    assert len(set(profile["train_ids"])) == profile["n"]
     assert profile and spec["ex"] == "E08" and spec["rate"] == 5.0e-5
     for k, s in specs.items():
         assert jobs[k]["spec"] == s and s["role"] == "main"
