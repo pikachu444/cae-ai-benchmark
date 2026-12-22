@@ -118,6 +118,13 @@ def completion(sealed, release, recorded_at):
     )
 
 
+def remote_receipt(reply, release, recorded_at):
+    progress, live = reply["progress"], reply["live"]
+    assert live["stage"] == "sealed" and live["completed"] == 40 and live["scored"] == 0
+    assert live["at"] >= progress["at"]
+    return dict(completion(progress, release, recorded_at), sealed_at=live["at"])
+
+
 def monitor():
     with (STAGE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -155,13 +162,14 @@ with (root/'release.json').open('x') as f:json.dump(request,f)
 with (root/'console.log').open('xb') as out:
  ans=subprocess.run([sys.executable,'-Bu',str(src/'sealedpc28.py'),'--start',request['digest']],cwd=root,stdout=out,stderr=subprocess.STDOUT)
 assert ans.returncode==0 and get(root/'live.json')['stage']=='sealed'
-print(json.dumps(get(root/'progress.json')))
+print(json.dumps(dict(progress=get(root/'progress.json'),live=get(root/'live.json'))))
 """,
             timeout=7 * 86400,
         )
-        sealed = json.loads(result)
-        assert len(sealed["finished"]) == 40 and sealed["scored"] == 0
-        dump(STAGE / "completed.json", completion(sealed, sha(MARK), now()))
+        dump(
+            STAGE / "completed.json",
+            remote_receipt(json.loads(result), sha(MARK), now()),
+        )
 
 
 if __name__ == "__main__":

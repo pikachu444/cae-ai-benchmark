@@ -13,6 +13,38 @@ class TestSealed(unittest.TestCase):
             (r["progress_at"], r["recorded_at"], self.data["at"]), (17, "later", 17)
         )
 
+    def test_live_clock_and_progress_clock_are_independent(self):
+        from release28 import remote_receipt
+
+        reply = dict(
+            progress=self.data, live=dict(stage="sealed", completed=40, scored=0, at=18)
+        )
+        out = remote_receipt(reply, "hash", "2026-12-22T20:02:55+00:00")
+        self.assertEqual((out["progress_at"], out["sealed_at"]), (17, 18))
+        self.assertEqual(out["at"], out["recorded_at"])
+        for override in [
+            dict(at=16),
+            dict(completed=39),
+            dict(stage="running"),
+            dict(scored=1),
+        ]:
+            with self.assertRaises(AssertionError):
+                remote_receipt(
+                    dict(reply, live=dict(reply["live"], **override)), "hash", "later"
+                )
+
+    def test_lock_excludes_second_controller(self):
+        from guard34 import mutex
+
+        with tempfile.TemporaryDirectory() as path:
+            lock = Path(path) / "owner"
+            with mutex(lock):
+                with self.assertRaises(BlockingIOError):
+                    with mutex(lock):
+                        self.fail("duplicate lock")
+            with mutex(lock):
+                self.assertTrue(lock.exists())
+
     def test_incomplete(self):
         for opts in (dict(scored=1), dict(finished={})):
             with self.assertRaises(AssertionError):
