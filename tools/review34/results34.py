@@ -1,0 +1,155 @@
+"""Cross-check the LR evidence, including the one-times controls. No model or queue writes."""
+
+from statistics import mean
+import sys
+from context import rows, sha, table, dump, now, record, rd
+from guard34 import D, GEO, AR, PC, V, GATE
+from policy34 import MODELS, EXAMPLES, RATES, gain
+from freeze34 import SIGN, PLAN, APP, RESULT, ROOT, validated, digest
+from forecast34 import snapshot
+from prep34 import original
+from sweep34 import replay
+
+
+def compare(records):
+    indexed = {}
+    runs = set()
+    baselines = {}
+    for r in records:
+        model, ex, seed = r["model"], r["ex"], int(r["seed"])
+        factor = float(r.get("multiplier", 1))
+        assert ex in EXAMPLES and seed in (41, 42)
+        assert float(r["rate"]) == factor * RATES[model]
+        assert int(r["updates"]) == 800 and r["arm"] == "global_z"
+        key = (model, seed, factor)
+        pair = indexed.setdefault(key, {})
+        assert ex not in pair and r["run_id"] not in runs
+        runs.add(r["run_id"])
+        pair[ex] = float(r["case_pct"])
+        b = tuple(float(r[k]) for k in ("zero", "train_mean", "matched_mean"))
+        assert b[0] == 100 and baselines.setdefault(ex, b) == b
+    result = []
+    for (m, s, x), v in indexed.items():
+        assert set(v) == set(EXAMPLES)
+        a, b = [v[e] for e in EXAMPLES]
+        control = [indexed[m, s, 1][e] for e in EXAMPLES]
+        result.append(
+            dict(
+                model=m,
+                seed=s,
+                multiplier=x,
+                lr=x * RATES[m],
+                E03=a,
+                E10=b,
+                avg=mean([a, b]),
+                reduction=gain(control, [a, b]),
+                no_worse=a <= control[0] and b <= control[1],
+            )
+        )
+    result.sort(key=lambda v: (MODELS.index(v["model"]), v["seed"], v["multiplier"]))
+    return result, baselines
+
+
+def masks(work):
+    from power30 import intervals, classify, validate
+    from telemetry25 import stream
+
+    last = rd(GATE / "last_events.json")
+    path = GATE / "power_events" / last["path"]
+    assert last["sha"] == sha(path)
+    periods = intervals(rd(path))
+    frames = list(stream(PC / "device.jsonl"))
+    result = []
+    for w in work:
+        j, r, a = [rd(w / n) for n in ["run.json", "result.json", "verified.json"]]
+        assert r["run_id"] == j["run_id"] and sha(w / "result.json") == a["result"]
+        assert r["session"] == a["session"] == j["session"]
+        assert sha(w / "run.json") == a["config"] == r["config_sha256"]
+        assert validate(r, a["scored"], j["spec"]["updates"])
+        start, end = j["started"], r["ended"]
+        mask = classify(
+            start, end, periods, frames, j.get("solo", True), end <= last["at"]
+        )
+        result.append(
+            dict(
+                id=w.name,
+                n=r["updates"],
+                run_id=j["run_id"],
+                verified=sha(w / "verified.json"),
+                **mask,
+            )
+        )
+    return sorted(result, key=lambda v: v["id"])
+
+
+def proof():
+    choices = validated()
+    pilots, remaining, replayed = replay()
+    assert not remaining and choices == replayed
+    control = rows(D / "reference.csv")
+    comparisons, baseline = compare(control + list(pilots.values()))
+    assert len(comparisons) * 2 == 24 + len(pilots)
+    cfg = rd(SIGN)
+    for k, p in {
+        "application": APP,
+        "roster": PLAN,
+        "selection": RESULT,
+        "changes": ROOT / "changes.json",
+    }.items():
+        assert sha(p) == cfg[k]
+    q = rd(PC / "owners.json")
+    specs = rd(PLAN)
+    assert q["lr34"]["contract"] == sha(SIGN)
+    changed = rd(ROOT / "changes.json")
+    old = rd(ROOT / "previous.json")["jobs"]
+    assert len(specs) == len(old) == 102
+    for k, s in specs.items():
+        assert q["jobs"][k]["spec"] == s
+        if k in changed:
+            a = changed[k]
+            src = old[a["old"]]["spec"]
+            assert digest(src) == a["before"] and digest(s) == a["after"]
+            assert s == dict(src, id=k, rate=choices[s["model"]]["rate"])
+            assert s["rate"] != src["rate"]
+        else:
+            assert old[k]["spec"] == s
+    assert set(q["prior34"]) == (
+        {GEO} if choices["geotransolver"]["factor"] != 1 else set()
+    )
+    assert len(changed) == 12 * sum(v["factor"] != 1 for v in choices.values())
+    evidence = [original(r["model"], r["ex"], int(r["seed"]))[2] for r in control]
+    evidence.extend(D / "gpu" / r["id"] for r in pilots.values())
+    evidence.extend(V / "out/review21" / k for k in (GEO, AR))
+    timing = masks(evidence)
+    return comparisons, baseline, timing
+
+
+def capture():
+    summary, base, timing = proof()
+    estimate = snapshot()
+    out = D / "verification"
+    record(out, dict(frozen=sha(SIGN), primary=sha(RESULT), split="validation"))
+    table(out / "rates.csv", summary)
+    table(out / "power.csv", timing)
+    dump(out / "forecast.json", estimate)
+    dump(
+        out / "verified.json",
+        dict(
+            at=now(),
+            baselines=base,
+            rates=sha(out / "rates.csv"),
+            power=sha(out / "power.csv"),
+            forecast=sha(out / "forecast.json"),
+        ),
+    )
+
+
+if __name__ == "__main__":
+    assert __debug__
+    if sys.argv[1:] == ["--capture"]:
+        capture()
+    elif sys.argv[1:] == ["--check-only"]:
+        comparisons, base, timing = proof()
+        print(len(comparisons), base, len(timing))
+    else:
+        raise ValueError("mode")
