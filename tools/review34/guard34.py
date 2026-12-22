@@ -112,7 +112,11 @@ def await_exit():
     issues = list(P.glob("issue-*.json"))
     assert len(issues) == 1 and issues[0].name.startswith("issue-resume-")
     msg = rd(issues[0])
-    assert planned(msg, "resume29") and "in main_e08" in msg and "in signed" in msg
+    assert (
+        planned(msg, "resume29")
+        and "in main_e08" in msg["trace"]
+        and "in signed" in msg["trace"]
+    )
     barrier = rd(GATE / "transition.json")
     assert barrier["action"] == "blocked" and planned(barrier, "transition30")
     return issues[0]
