@@ -381,7 +381,13 @@ def run():
     lock = (O / "pc-single.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX)
     assert GH.exists() and sha(GH) == rd(L)["claims"][EARLY]["verified"]
-    assert rd(Y / "pc.json").get("error") == "InterruptedError"
+    # The retiring process publishes this receipt just after dropping its lock.
+    for _ in range(100):
+        if rd(Y / "pc.json").get("error") == "InterruptedError":
+            break
+        time.sleep(0.1)
+    else:
+        raise RuntimeError("retirement receipt missing")
     assert (
         (Y / "runs/r16-p1_dynamic-transolver-E04-s41/STOP")
         .read_text()
