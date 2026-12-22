@@ -118,3 +118,57 @@ OpenCourant 단편은 `coupons/{a,b}/<조건>/{run.json,probeT01.csv,outcome.jso
 - `replay/run.json`의 비교 코드 11acaa8, `config.frozen.solver` 93947ce, 설정 SHA-256 `69ee6ddf8239a9602792b7660f88673142803839fe8d7f5bf9f7944e4785bf0a`를 고정했다. 표준 기록의 hidenn 필드는 보존 중인 구 버전이다. 01B·01D·02A·02B에 각각 654.56·657.68·1012.59·1187.13 CPU초가 들었다. 합계 3511.96 CPU초로 사전 한도 14400 CPU초 이내다.
 - 20시 53분 58초 KST에 마지막 적분이 끝났다. `replay/results.csv`, `replay/<설계 ID>/item.json`, `verify/impact/{results.csv,finished.json}`에 보존했다. `tools/review33/check33.py impact`는 양쪽 버전 원시 이력과 OpenCourant, 기준선 해시를 읽고 재계산한다. 검산 결과 SHA-256은 `7863763d62bf3cfb694e0aaec70e44f71cc6b75003f3876d8b70173a12742295`다.
 - 휴대폰 솔버는 a5ee6eb, 외팔보 대조는 301a252, 변형률 오차 분해는 4d649e4다. 첫 용접 구속 진단의 종속 행 오류와 변형률 분해의 초기 라이브러리 로딩 실패는 해석 성공에 포함하지 않았다. 구속식의 중복 행을 제거했고 변형률 분해는 수치 라이브러리 검색 경로를 분리해 검산했다.
+
+## 노트북 전역 입력 대조와 본실행 자동 전환
+
+2026-12-22 21시 10분 33초 KST에 6개 모델 48/48건이 검증됐다. 별도로 끝난 GeoTransolver의 12건 중 control과 global_z 8건을 합쳐 28쌍을 검산했다. 모델별로 동일한 초기값, 표본 순서, 학습률, 검증 설계, 800회 갱신, 배치 1, FP32를 대조했다. 4쌍 전부 상대 L2가 원설정에서 5% 이상 감소해야 전역 표준화를 채택한다. GeoTransolver E03 시드 41은 규칙 확정 전 확인한 탐색 결과다. 반경은 원설정을 유지한다. 양수는 오차 감소율이며 %p 차이와 구분한다.
+
+|모델|E03 시드 41 / 42 개선 %|E10 시드 41 / 42 개선 %|전역 입력 판정|기존 8,000회에서 새 ID로 교체한 설계|
+|---|---:|---:|---|---|
+|GeoTransolver|19.99 / 16.70|12.30 / 16.69|채택|E08|
+|MeshGraphNet|22.76 / 23.06|25.49 / 34.33|채택|E08·E09|
+|MGN-AR|−6.04 / −9.60|−17.46 / −20.72|원설정 유지|없음|
+|Transolver|24.20 / 18.83|15.96 / 14.46|채택|E01·E03·E07·E08·E09|
+|FIGConvUNet|33.14 / 28.84|46.22 / 47.99|채택|E08|
+|Crashtral lite-5M|56.02 / 59.05|45.08 / 43.79|채택|E08|
+|Crashtral lite-29M|58.13 / 58.93|45.30 / 47.75|채택|E08|
+
+기준선 0 / 학습 평균 / 절점 평균의 상대 L2는 E03에서 100 / 73.87 / 20.59%, E10에서 100 / 75.74 / 27.50%다. 각 쌍의 두 오차와 세 기준선은 `verified_transition/decisions.csv`에 함께 보관한다. 이 비교는 입력 방법 선정에만 사용한다.
+
+- 21시 10분 38초에 기존 resume29가 새 장부를 작성했다. 전체 102개 (트랙, 예제, 모델) 조합은 고유하다. 동적 12예제 × 채택 6종 = 72건에 적용했다. 정적 E8·E9와 휴대폰 09는 유지한다. 기존 노트북 7건과 회수한 Kaggle 4건을 보존하고 같은 11개 자리에 새 ID를 부여했다. 상세 매핑은 `verified_transition/superseded.csv`다.
+- 노트북 소유의 `z29-r16-p1_dynamic-geotransolver-E08-s41`는 21시 10분 43초에 실행을 시작했다. 21시 10분 59초에 옵티마이저 첫 갱신을 확인했다. 실행 ID `beff7cf8-867f-486e-aead-16c107f93bea`, 세션 `42f0778b-6e9d-45b5-9295-30b2ee3193d6`, RTX 3060 한 건, 8,000회, 배치 1, 시드 41, 학습률 5×10⁻⁵다.
+- 학습 기반 커밋 969733d와 전환 계약의 장부 생성 시점 커밋 35fc449를 구분한다. `out/review29/continuation/contract.json`의 파일 6개, 전송 매니페스트와 실제 장부를 대조했다. `method29.bind`는 `injection29.attach`에 global_z를 전달한다. E08 학습 112개로 계산한 27차원 프로필은 원본과 같으며 검증 14개와 겹치지 않는다. 매니페스트 SHA-256은 `ddbf39e593ff89f2d8ba8286b1eb7c15d8595cae6ed709117dd8f749a438b97d`다.
+- 첫 갱신 증거는 `out/review32/handoff/confirmed.json`, 전환 시점 집계는 `out/review33/verified_transition/finished.json`이다. 노트북 99건 중 1건 학습, 6건 시작 조건 통과, 92건 예약으로 집계했다. Kaggle 커널 2 소유 휴대폰 3건은 장부상 대기 상태로 분리했다. 새로 제출한 커널은 없다.
+
+### 노트북 일정 추정
+
+21시 10분 59초 기준 노트북 1칸으로 계산했다. E08에서 측정한 모델별 시간과 메시 규모 비율로 동적 70건 31.60시간, 정적 12건 8.93시간, 충돌 14건 6.71시간, 휴대폰 3건 9.42시간으로 추정했다. 뒤 세 트랙은 해당 트랙의 직접 측정이 없다. GeoTransolver 대조 두 시드의 벽시계 비 1.4642를 지연 시나리오로 쓴다. 전력과 화면 상태의 인과관계는 확정하지 않았다.
+
+|조건|남은 노트북 학습 시간|별도 FE 계획 시간|노트북 배정분 종료 예상 KST|
+|---|---:|---:|---|
+|약 51 W 지속 가정|82.96시간|2.5시간|12월 26일 10시 38분|
+|정상 전력 참고|56.66시간|2.5시간|12월 25일 08시 20분|
+
+Kaggle 3건, 보류·고장·전송 지연과 추가 검증, 독립 시험 및 최종 보고서 기간은 제외했다. 표의 2.5시간은 과거 계획의 FE 시간 여유다. 이번에 새로운 FE 작업을 투입하지 않았다.
+
+### 재검산 명령과 시험
+
+Oracle 비교 저장소의 루트에서 전용 환경을 불러온 후 실행한다. 아래 명령은 완료된 출력과 해시를 대조한다. 솔버와 GPU 대기열은 실행하지 않는다.
+
+```bash
+source out/review33/env.sh
+for subject in phone spaces impact
+do
+  LD_LIBRARY_PATH="$SP_LIB" "$py" -B tools/review33/check33.py "$subject"
+done
+for ex in E8 E9
+do
+  LD_LIBRARY_PATH="$SP_LIB" "$py" -B tools/review33/point33.py "$ex"
+done
+"$api" -B tools/review33/handoff33.py
+LD_LIBRARY_PATH="$SP_LIB" "$py" -B -m pytest -q -p no:cacheprovider tools/review33
+LD_LIBRARY_PATH="$SP_LIB" "$py" -B -m pytest -q -p no:cacheprovider tools/review32
+(cd "$HA" && PYTHONPATH="$HA/src:$HA/examples" "$W/.ops/hisolated/bin/python" -B -m pytest -q -p no:cacheprovider tests --pyargs hidennbench.checks)
+```
+
+비교 저장소 33차 27개, 32차 회귀 23개, hidenn-ai 59개가 통과했다. `private_release.log`, `regression32.log`, `public_full.log`에서 확인할 수 있다. 공개 저장소에는 범용 코드·시험만 두었다. 검증 결과와 본실행 장부, 체크포인트는 공개하지 않았다.
