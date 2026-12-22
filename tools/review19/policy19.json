@@ -1,0 +1,14 @@
+{
+  "authority": "leader19",
+  "pilot_use": "defect_detection_only",
+  "selection": "decision16b_frozen",
+  "batch": 1,
+  "seed": 41,
+  "updates": 8000,
+  "diagnostics": {"figconvunet": "fig_without_design", "meshgraphnet_ar": "ar_clock"},
+  "pilot_updates": 800,
+  "scheduled_examples": ["E08","E09","E03","E07","E01","E10","E02","01","02","09","E8","E9","E04","E05","E06"],
+  "prior": ["cae-v16-nemo-impact","cae-v16-crash-impact"],
+  "stop_every": 10,
+  "max_sessions": 1
+}
