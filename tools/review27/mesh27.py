@@ -190,7 +190,7 @@ def audit(ex):
     maxima = {k: max(r[k] for r in rows) for k in stats}
     if ex in ("E03", "E08", "E10"):
         assert np.allclose(
-            radii, rd(ROOT.parent / "scales" / (ex + ".json"))["radii"], atol=1e-7
+            radii, rd(V / "out/review24/scales" / (ex + ".json"))["radii"], atol=1e-7
         )
     dump(
         path / "verified.json",
