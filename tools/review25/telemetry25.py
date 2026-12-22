@@ -61,6 +61,8 @@ def timeslices(frames, key, started=None, ended=None):
         ticks=len(scope),
         from_unix=first["t"],
         to_unix=last["t"],
+        prior_to_launch=bool(started and before["t"] < started),
+        reference_time=before["t"],
         pre_available=before["free"],
         available_min=min(x["free"] for _, x, _ in scope),
         task_peak_bytes=max(s["private"] for _, x, s in scope),

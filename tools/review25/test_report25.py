@@ -46,6 +46,26 @@ class Evidence(unittest.TestCase):
         frames[2]["jobs"]["a"].update(s_step=0.3, hard_s=12)
         self.assertAlmostEqual(timeslices(frames, "a")["ratio"], 3)
 
+    def test_do_not_count_importing_worker_as_a_reclaimed_app(self):
+        left = dict(
+            t=0,
+            top=[[8, 1, "A"]],
+            jobs={},
+            free=88,
+            compression_ws=0,
+            pagefile_used=0,
+            other_private_ws=8,
+            hard_s=0,
+        )
+        loading = dict(
+            left, t=5, top=[[90, 3, "trial"], [8, 1, "A"]], other_private_ws=98
+        )
+        final = dict(left, t=10, jobs={"a": dict(private=25, ws=10, stage="ready")})
+        summary = timeslices([left, loading, final], "a", started=2.0)
+        self.assertEqual(summary["rank_deltas"], [0])
+        self.assertEqual(summary["other_ws_delta"], 0)
+        self.assertTrue(summary["prior_to_launch"])
+
     def test_only_main(self):
         data = signed(rd(LEDGER))
         self.assertGreaterEqual(len(data), 8)

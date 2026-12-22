@@ -227,7 +227,11 @@ def main():
     frames = list(stream(OUT / "windows.jsonl"))
     telemetry = {}
     for k in {key for x in frames for key in x["jobs"]}:
-        telemetry[k] = timeslices(frames, k)
+        # The process may show up as an "other app" during import, before its
+        # first state.json. Use the sample preceding run.json, never that startup row.
+        paths = [OUT / k / "started.json", OUT / k / "run.json", O / k / "run.json"]
+        start = next((rd(p)["started"] for p in paths if p.exists()), None)
+        telemetry[k] = timeslices(frames, k, start)
         if k in IDS and (O / k / "timing22.jsonl").exists():
             telemetry[k].update(breakdown(O / k / "timing22.jsonl"))
     trial = rd(OUT / "pair/status.json") if (OUT / "pair/status.json").exists() else {}
