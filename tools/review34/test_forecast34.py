@@ -10,27 +10,38 @@ def example():
     for i, stage in enumerate(stages):
         name = str(i)
         weights[name] = 0.45
-        specs[name] = dict(track="p1_dynamic", ex="E08", model=name, updates=8000)
-        jobs[name] = dict(
-            owner="k2" if stage == "queued" else "pc",
-            stage=stage,
-            spec=specs[name],
-            run_id=name,
-        )
+        specs[name] = {
+            "track": "p1_dynamic",
+            "ex": "E08",
+            "model": name,
+            "updates": 8000,
+        }
+        jobs[name] = {
+            "owner": "k2" if stage == "queued" else "pc",
+            "stage": stage,
+            "spec": specs[name],
+            "run_id": name,
+        }
     return [
         specs,
-        dict(jobs=jobs, model_hold={"4": {}}),
+        {"jobs": jobs, "model_hold": {"4": {}}},
         "2026-12-22T15:00:00+00:00",
         weights,
         {"E08": {"elements": {"mean": 250}}},
         1.5,
-        dict(key="2", state=dict(step=4000, run_id="2")),
+        {"key": "2", "state": {"step": 4000, "run_id": "2"}},
     ]
 
 
 def test_no_double_count_of_closed_or_external():
     data = envelope(*example())
-    assert data["counts"] == dict(ready=2, held=1, verified=1, investigate=1, k2=1)
+    assert data["counts"] == {
+        "ready": 2,
+        "held": 1,
+        "verified": 1,
+        "investigate": 1,
+        "k2": 1,
+    }
     assert (
         data["runnable"]["regular_hours"] == 1.5
         and data["conditional"]["regular_hours"] == 2.5

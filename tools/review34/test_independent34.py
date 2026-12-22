@@ -121,3 +121,48 @@ def test_unequal_durations_no_future_values():
     assert ans["train_mean"][:, 0, 2].tolist() == [2, 3, 3]
     with pytest.raises(ValueError):
         means(train, 4, mask, x, part, "a")
+
+
+@pytest.mark.parametrize(
+    "track,ex", [("p1_static", "E8"), ("p1_static", "E9"), ("p2_phone", "09")]
+)
+def test_full_static_cases_remain_signed(track, ex):
+    s, r, x = example()
+    s.update(track=track, example=ex, mode="static")
+    y = torch.tensor([[[0.0, 0.0, -2.0], [0.0, 0.0, 1.0]]])
+    mask = torch.ones(2, dtype=torch.bool)
+    r.update(
+        example=ex,
+        mask=mask,
+        u_mm=y,
+        ticks=[0],
+        probe=dict(type="signed", axis=2, nodes=[0]),
+        baselines=dict(train_mean=y / 4, matched_mean=y / 2),
+    )
+    x.update(mask=digest(mask), ticks=[0], mode="static", u_mm=-y)
+    lines = one(s, "a", r, dict(net=x))
+    case = next(v for v in lines if v["model"] == "net")
+    assert case["reference_mm"] == -2 and case["predicted_mm"] == 2
+    info = summarize(lines, s)["scores"]["net"]
+    assert info["abs_probe_mm"]["v"] == 4 and info["pooled_pct"] == 200
+    assert "abs_peak_time_ms" not in info
+
+
+def test_weighting_and_ci_paired_by_design():
+    s, r, x = example()
+    s["ids"] = ["a", "d"]
+    lines = []
+    for tag, scale in [("a", 1.0), ("d", 3.0)]:
+        y = r["u_mm"] * scale
+        pred = y if tag == "a" else y * 0
+        lines.extend(
+            one(s, tag, dict(r, id=tag, u_mm=y), dict(net=dict(x, id=tag, u_mm=pred)))
+        )
+    out = summarize(lines[::-1], s)
+    model = out["scores"]["net"]
+    assert model["relative_pct"]["v"] == 50
+    assert model["pooled_pct"] == pytest.approx(100 * math.sqrt(0.9))
+    assert out["paired"][0]["delta_pp"]["v"] == -50
+    assert summarize(lines, s) == out
+    with pytest.raises(ValueError):
+        summarize(lines[:-1], s)

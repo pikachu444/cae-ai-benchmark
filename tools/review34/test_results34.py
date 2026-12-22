@@ -1,5 +1,5 @@
-from results34 import compare, rows, D
 import pytest
+from results34 import D, compare, rows
 
 
 def test_paired_reference():

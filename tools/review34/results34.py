@@ -1,14 +1,16 @@
 """Cross-check the LR evidence, including the one-times controls. No model or queue writes."""
 
-from statistics import mean
 import sys
-from context import rows, sha, table, dump, now, record, rd
-from guard34 import D, GEO, AR, PC, V, GATE
-from policy34 import MODELS, EXAMPLES, RATES, gain
-from freeze34 import SIGN, PLAN, APP, RESULT, ROOT, validated, digest
+from statistics import mean
+
 from forecast34 import snapshot
+from freeze34 import APP, PLAN, RESULT, ROOT, SIGN, digest, validated
+from guard34 import AR, GATE, GEO, PC, D, V
+from policy34 import EXAMPLES, MODELS, RATES, gain
 from prep34 import original
 from sweep34 import replay
+
+from context import dump, now, rd, record, rows, sha, table
 
 
 def compare(records):
@@ -34,24 +36,24 @@ def compare(records):
         a, b = [v[e] for e in EXAMPLES]
         control = [indexed[m, s, 1][e] for e in EXAMPLES]
         result.append(
-            dict(
-                model=m,
-                seed=s,
-                multiplier=x,
-                lr=x * RATES[m],
-                E03=a,
-                E10=b,
-                avg=mean([a, b]),
-                reduction=gain(control, [a, b]),
-                no_worse=a <= control[0] and b <= control[1],
-            )
+            {
+                "model": m,
+                "seed": s,
+                "multiplier": x,
+                "lr": x * RATES[m],
+                "E03": a,
+                "E10": b,
+                "avg": mean([a, b]),
+                "reduction": gain(control, [a, b]),
+                "no_worse": a <= control[0] and b <= control[1],
+            }
         )
     result.sort(key=lambda v: (MODELS.index(v["model"]), v["seed"], v["multiplier"]))
     return result, baselines
 
 
 def masks(work):
-    from power30 import intervals, classify, validate
+    from power30 import classify, intervals, validate
     from telemetry25 import stream
 
     last = rd(GATE / "last_events.json")
@@ -128,19 +130,19 @@ def capture():
     summary, base, timing = proof()
     estimate = snapshot()
     out = D / "verification"
-    record(out, dict(frozen=sha(SIGN), primary=sha(RESULT), split="validation"))
+    record(out, {"frozen": sha(SIGN), "primary": sha(RESULT), "split": "validation"})
     table(out / "rates.csv", summary)
     table(out / "power.csv", timing)
     dump(out / "forecast.json", estimate)
     dump(
         out / "verified.json",
-        dict(
-            at=now(),
-            baselines=base,
-            rates=sha(out / "rates.csv"),
-            power=sha(out / "power.csv"),
-            forecast=sha(out / "forecast.json"),
-        ),
+        {
+            "at": now(),
+            "baselines": base,
+            "rates": sha(out / "rates.csv"),
+            "power": sha(out / "power.csv"),
+            "forecast": sha(out / "forecast.json"),
+        },
     )
 
 

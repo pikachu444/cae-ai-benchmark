@@ -2,10 +2,13 @@
 
 from collections import Counter
 from datetime import datetime, timedelta
-from handoff33 import hourly, KST, GEO as GEO_PILOT
-from guard34 import C, PC, D, V, rd
+
+from freeze34 import PLAN, SIGN
+from guard34 import PC, C, V, rd
+from handoff33 import GEO as GEO_PILOT
+from handoff33 import KST, hourly
+
 from context import rows, sha
-from freeze34 import SIGN, PLAN
 
 
 def speed():
@@ -51,7 +54,7 @@ def envelope(specs, book, at, weights, sizes, factor, live=None, fe=2.5):
         state = "held" if held else "ready"
         costs[state] += hours
         queued[s["track"]] += 1
-        detail.append(dict(id=k, status=state, original_hours=hours))
+        detail.append({"id": k, "status": state, "original_hours": hours})
     assert sum(stages.values()) == len(specs)
 
     def window(hours):
@@ -60,23 +63,23 @@ def envelope(specs, book, at, weights, sizes, factor, live=None, fe=2.5):
                 datetime.fromisoformat(at).astimezone(KST) + timedelta(hours=n + fe)
             ).isoformat(timespec="minutes")
 
-        return dict(
-            regular_hours=hours,
-            limited_hours=hours * factor,
-            regular_end=end(hours),
-            limited_end=end(hours * factor),
-        )
+        return {
+            "regular_hours": hours,
+            "limited_hours": hours * factor,
+            "regular_end": end(hours),
+            "limited_end": end(hours * factor),
+        }
 
-    return dict(
-        at=at,
-        counts=dict(stages),
-        by_track=dict(queued),
-        factor=factor,
-        fe_hours=fe,
-        runnable=window(costs["ready"]),
-        conditional=window(costs["ready"] + costs["held"]),
-        tasks=detail,
-    )
+    return {
+        "at": at,
+        "counts": dict(stages),
+        "by_track": dict(queued),
+        "factor": factor,
+        "fe_hours": fe,
+        "runnable": window(costs["ready"]),
+        "conditional": window(costs["ready"] + costs["held"]),
+        "tasks": detail,
+    }
 
 
 def snapshot():
