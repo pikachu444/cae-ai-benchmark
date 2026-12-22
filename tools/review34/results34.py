@@ -5,7 +5,7 @@ from statistics import mean
 
 from forecast34 import snapshot
 from freeze34 import APP, PLAN, RESULT, ROOT, SIGN, digest, validated
-from guard34 import AR, GATE, GEO, PC, D, V
+from guard34 import AR, GATE, GEO, PC, C, D, V
 from policy34 import EXAMPLES, MODELS, RATES, gain
 from prep34 import original
 from sweep34 import replay
@@ -84,6 +84,18 @@ def masks(work):
     return sorted(result, key=lambda v: v["id"])
 
 
+def inspect_previous(before, after, signed):
+    # The 19th-round pilot reservations also live in owners.json.
+    # Only the signed main roster participates in the LR change.
+    assert {k for k, v in before.items() if v["spec"]["role"] == "main"} == set(signed)
+    for k, v in before.items():
+        if k in signed:
+            assert signed[k] == v["spec"]
+        else:
+            assert v["spec"]["role"] == "pilot" and after[k] == v
+    return {k: before[k] for k in signed}
+
+
 def proof():
     choices = validated()
     pilots, remaining, replayed = replay()
@@ -103,7 +115,12 @@ def proof():
     specs = rd(PLAN)
     assert q["lr34"]["contract"] == sha(SIGN)
     changed = rd(ROOT / "changes.json")
-    old = rd(ROOT / "previous.json")["jobs"]
+    assert cfg["previous"] == sha(ROOT / "previous.json")
+    assert cfg["source"] == sha(C / "contract.json")
+    assert rd(C / "contract.json")["roster"] == sha(C / "roster.json")
+    old = inspect_previous(
+        rd(ROOT / "previous.json")["jobs"], q["jobs"], rd(C / "roster.json")
+    )
     assert len(specs) == len(old) == 102
     for k, s in specs.items():
         assert q["jobs"][k]["spec"] == s

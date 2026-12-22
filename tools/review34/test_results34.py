@@ -34,3 +34,18 @@ def test_direction_uses_each_example():
     ]
     both, _ = compare(original + changes)
     assert both[-1]["reduction"] > 5 and not both[-1]["no_worse"]
+
+
+def test_separate_legacy_pilots_but_detect_any_change():
+    from results34 import inspect_previous
+
+    previous = {
+        "m": {"spec": {"role": "main"}},
+        "p": {"spec": {"role": "pilot"}, "owner": "waiting"},
+    }
+    plan = {"m": previous["m"]["spec"]}
+    assert set(inspect_previous(previous, previous, plan)) == {"m"}
+    with pytest.raises(AssertionError):
+        inspect_previous(previous, dict(previous, p={"owner": "pc"}), plan)
+    with pytest.raises(AssertionError):
+        inspect_previous(previous, previous, {})
