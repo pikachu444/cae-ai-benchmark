@@ -39,5 +39,5 @@ Do not use the generators in the archived `crashbench` package for study 1. They
 | E03_0039 | 47.7 | 49.0 | 12.0 |
 
 - The models output every 0.5 ms. Even exact values at those times miss the TMAX value by up to 10.4 % in E09 (3.1 % on average) and at most 0.9 % elsewhere.
-- Folding is sensitive to rounding. The rerun and the original batch, on different machines, stop the impactor within 0.05 % in E02, E03, E04, E08 and E09, but up to 1.1 % apart in E06, 2.5 % in E01 and 6.5 % in E10.
+- Folding is sensitive to rounding. The rerun and the original batch, on different machines, stop the impactor within 0.05 % in E02, E03, E04, E08 and E09, within 0.21 % in E05 and E07, but up to 1.1 % apart in E06, 2.5 % in E01 and 6.5 % in E10.
 - E02 has a clamped edge and no floor. In strongly crushed designs folds pass below the clamped plane.

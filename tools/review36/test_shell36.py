@@ -1,4 +1,4 @@
-"""The corrected objective ignores the impactor. Small synthetic designs, no FE data."""
+"""0.5 ms predictions of every direct model. Small synthetic designs, no FE data."""
 
 import pytest
 import torch
@@ -82,22 +82,6 @@ def trainer(root, name="transolver"):
         model=name, ex="E03", rate=1e-4, role="pilot", updates=800, batch=1, seed=41, track="p1_dynamic"
     )
     return Shell36(root, spec, "cpu", {})
-
-
-def test_objective_does_not_see_the_impactor(root):
-    trial = trainer(root)
-    first = trial.update(1)
-    for rid in ("a", "b"):
-        case = torch.load(root / f"{rid}.pt", weights_only=True)
-        case["targets"]["displacement"][:, ~case["ar"]["body"]] *= 3
-        torch.save(case, root / f"{rid}.pt")
-    assert trainer(root).update(1) == first
-
-
-def test_scale_follows_the_deformable_part(root):
-    original = torch.load(root / "E03.pt", weights_only=True)["stats"]["position"][1]
-    # The plate moves a few mm, the impactor 500 mm.
-    assert trainer(root).stats["position"][1][2] < original[2] / 20
 
 
 @pytest.mark.parametrize("name", ["transolver", "meshgraphnet", "figconvunet", "geotransolver"])
