@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 import quantities
+from extra_e02 import designs
 from run_tmax import CARDS, generate, rest_mesh, rows
 
 FIRST = {}
@@ -57,3 +58,13 @@ def test_maximum_uses_only_the_selected_nodes():
 
 def test_displacement_maximum_is_requested():
     assert "/H3D/NODA/DIS/TMAX" in CARDS
+
+
+def test_extra_e02_designs_are_new_and_buildable(tmp_path):
+    extra = list(designs())
+    known = {row["run_id"] for row in rows()}
+    assert not known & {row["run_id"] for row in extra}
+    angles = [json.loads(row["params"])["angle"] for row in extra]
+    assert angles == sorted(angles) and 0 < angles[0] and angles[-1] < 5
+    meta = generate(extra[0], tmp_path)
+    assert meta["params"]["angle"] == angles[0]

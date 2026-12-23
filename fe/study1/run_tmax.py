@@ -40,8 +40,8 @@ CARDS = """
 """
 
 
-def rows(split=None):
-    with INDEX.open(encoding="utf-8-sig") as f:
+def rows(split=None, index=INDEX):
+    with index.open(encoding="utf-8-sig") as f:
         return [r for r in csv.DictReader(f) if split in (None, r["split"])]
 
 
@@ -67,7 +67,7 @@ def generate(row, folder):
                 given.pop(name)
     meta = json.loads((folder / (row["run_id"] + ".json")).read_text())
     # Six early E02 training designs were solved to 65.05 ms before the horizon rule was added.
-    if meta["params"]["end_time"] != want["end_time"] and row["run_id"] in EARLY_E02:
+    if meta["params"]["end_time"] != want.get("end_time") and row["run_id"] in EARLY_E02:
         set_end_time(folder / (row["run_id"] + ".k"), want["end_time"])
         meta["params"]["end_time"] = want["end_time"]
     for name, value in want.items():
@@ -187,11 +187,12 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("output", type=Path)
+    parser.add_argument("--index", type=Path, default=INDEX, help="design table")
     parser.add_argument("--split", default="test")
     parser.add_argument("--only", nargs="*", help="run IDs")
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
-    todo = [r for r in rows(args.split) if not args.only or r["run_id"] in args.only]
+    todo = [r for r in rows(args.split, args.index) if not args.only or r["run_id"] in args.only]
     args.output.mkdir(parents=True, exist_ok=True)
     with Pool(args.jobs) as pool:
         for _ in pool.imap_unordered(partial(run, output=args.output.resolve()), todo):

@@ -27,6 +27,15 @@ Do not use the generators in the archived `crashbench` package for study 1. They
 
 `tools/review36/fine36.py` scores the 0.5 ms output next to the frozen 2 ms score and compares the predicted maximum with the TMAX value.
 
+## Extra small-angle E02 designs
+
+Every model misses the two E02 validation designs near 2 degrees (52 to 174 % relative L2) and stays below 10 % on the other four. Only seven training designs lie below 4 degrees. `study1/extra_e02.py` draws 12 more training designs, `E02_0201` to `E02_0212`, spread evenly over 0 to 5 degrees without looking at validation or test designs. Solve them with TMAX:
+
+    python extra_e02.py > extra.csv
+    python run_tmax.py OUTPUT --index extra.csv --split train --jobs 4
+
+They are not part of the frozen v2 split. Results trained with them are reported next to the original ones, never in their place.
+
 ## Known limits
 
 - E03 ends at 10.05 ms. In 53 of 142 designs (43 train, 6 validation, 4 test) the impactor is still moving, so the compared value is the maximum up to 10 ms, for FE and models alike. Solved to 30 ms, the four test designs peak higher:
