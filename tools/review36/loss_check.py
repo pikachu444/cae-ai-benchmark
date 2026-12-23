@@ -3,7 +3,8 @@
 Trains one model twice on the same FE designs, order and initial weights:
   all   loss and position scale from every node (review16 objective)
   body  loss and position scale from the deformable nodes only (the scored part)
-and prints the validation score of the deformable nodes.
+and prints the validation score of the deformable nodes. --scaled adds the output scale of
+docs/PROTOCOL37.md, x + s f instead of x + f.
 
     python loss_check.py E02 transolver body --fe <folder of <run_id>.npz> --out fits
 
@@ -115,11 +116,19 @@ def dataset(ex, folder, nodes):
     return train, val, position, edge
 
 
+def output_scale(train, spread):
+    """RMS of the deformable training displacement in units of the position spread."""
+    total = sum(float((a["u"][1:, a["body"]] / spread).double().square().sum()) for a in train)
+    count = sum((len(a["u"]) - 1) * int(a["body"].sum()) * 3 for a in train)
+    return (total / count) ** 0.5
+
+
 class Trainer:
-    def __init__(self, ex, name, nodes, folder, seed, updates):
+    def __init__(self, ex, name, nodes, folder, seed, updates, scaled=False):
         self.name, self.nodes = name, nodes
         self.train, self.val, self.position, self.edge = dataset(ex, folder, nodes)
         self.single_time = name == "geotransolver"
+        self.scale = output_scale(self.train, self.position[1]) if scaled else 1.0
         bounds = None
         if name == "figconvunet":
             bounds = train_bounds([standard(a["xyz"], self.position) for a in self.train], "train")
@@ -148,7 +157,11 @@ class Trainer:
             )
         if self.single_time:
             extra["frame"] = j
-        return self.model(x=x, local=a["local"], design=a["z"], **extra)
+        y = self.model(x=x, local=a["local"], design=a["z"], **extra)
+        if self.scale == 1.0:
+            return y
+        x = x if y.ndim == 2 else x[:, None]
+        return x + self.scale * (y - x)
 
     def update(self, step):
         if step % len(self.pool) == 0:
@@ -203,9 +216,10 @@ def main():
     p.add_argument("--seed", type=int, default=41)
     p.add_argument("--updates", type=int, default=800)
     p.add_argument("--threads", type=int, default=2)
+    p.add_argument("--scaled", action="store_true")
     o = p.parse_args()
     torch.set_num_threads(o.threads)
-    trainer = Trainer(o.example, o.model, o.nodes, o.fe, o.seed, o.updates)
+    trainer = Trainer(o.example, o.model, o.nodes, o.fe, o.seed, o.updates, o.scaled)
     start = time.time()
     for step in range(o.updates):
         value = trainer.update(step)
@@ -213,9 +227,10 @@ def main():
             print(f"{step + 1} loss {value:.5f} {time.time() - start:.0f} s", flush=True)
     rows = trainer.score()
     mean = sum(r["relative_l2"] for r in rows.values()) / len(rows)
-    print(f"{o.example} {o.model} {o.nodes} seed {o.seed}: {mean:.3f} %")
+    nodes = o.nodes + ("-scaled" if o.scaled else "")
+    print(f"{o.example} {o.model} {nodes} seed {o.seed}: {mean:.3f} % (scale {trainer.scale:.5f})")
     o.out.mkdir(parents=True, exist_ok=True)
-    name = f"{o.example}_{o.model}_{o.nodes}_{o.seed}_{o.updates}.json"
+    name = f"{o.example}_{o.model}_{nodes}_{o.seed}_{o.updates}.json"
     (o.out / name).write_text(json.dumps(dict(loss=value, designs=rows), indent=1))
 
 
