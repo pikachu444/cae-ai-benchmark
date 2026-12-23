@@ -119,8 +119,18 @@ def replay(ex):
         horizon=t.horizon,pool=len(t.pool),delta=max(c['delta'] for c in val),
         files={f.name:sha(f) for f in path.glob('*.csv')}))
 
+def assigned(args):
+    # Use --separate-e10 with long36.py. A process never guesses that a
+    # preexisting but incomplete run is dead or silently counts it as complete.
+    if args == ['--development', '--separate-e10']:
+        return tuple(ex for ex in EX if ex!='E10')
+    if args != ['--development']:
+        raise ValueError('expected --development [--separate-e10]')
+    return EX
+
+
 if __name__=='__main__':
-    assert __debug__ and sys.argv[1:]==['--development']
+    assert __debug__
     torch.set_num_threads(1)
-    for ex in EX:
+    for ex in assigned(sys.argv[1:]):
         replay(ex)
