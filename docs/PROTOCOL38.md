@@ -1,0 +1,53 @@
+# 38차: PhysicsNeMo 모델의 조건 통일과 중단된 학습 재개
+
+2026-12-24 KST. 근거는 [SCALE_AUDIT.md](SCALE_AUDIT.md)에 있고, 사용자가 12월 23일에 적용을 승인했다. 이 문서의 코드는 순수 함수와 노트북용 함수만 시험했다. Oracle 장부에서는 아직 실행하지 않았다.
+
+### 바꾸는 내용
+
+|대상|변경|새 ID|
+|---|---|---|
+|Transolver, MeshGraphNet, FIGConvUNet 충돌 12개 예제|출력 `x + s·f`. `s`는 GeoTransolver에 쓴 `out/review36/units/training.json`의 값|`eq38-…`|
+|MGN-AR 충돌 12개 예제|학습 잡음을 포함한 정규화 통계(`recalibrate.py`)|`eq38-…`|
+|GeoTransolver, Crashtral 두 크기, 정적 예제|없음|그대로|
+
+학습률, 시드 41, 8,000회, 배치 1, 설계 입력, 분할, 채점은 바꾸지 않는다. 이전 설정으로 끝난 학습은 점수와 파일을 그대로 두고 비교표에서만 새 결과로 바꾼다. 12월 24일 07시 기준 다시 할 학습은 11건이다.
+
+- Transolver: E02, E03, E06, E07, E08
+- MeshGraphNet: E02, E07, E08
+- FIGConvUNet: E07, E08
+- MGN-AR: E08
+
+37차의 `retain` 판정과 다른 결정이다. 37차 규칙은 E08과 E09에서 네 쌍 모두 5% 이상 좋아져야 채택한다. 세 모델 모두 E09는 크게 좋아졌지만 E08은 거의 같거나 0.1~0.3%p 나빠졌다. GeoTransolver만 고치면 모델 사이의 조건이 달라지므로 네 모델에 같은 식을 쓴다. 37차 판정 파일은 지우지 않으며, 결과를 본 뒤 내린 결정임을 보고서에 적는다.
+
+### 중단 규칙
+
+지금 장부는 검증 오차가 기준보다 큰 예제가 하나 나오면 그 모델의 남은 학습을 모두 멈춘다. E02는 저각도 설계에서 모든 모델이 크게 틀리므로 Crashtral 두 크기의 나머지 14건까지 멈췄다.
+
+- 정확도 때문에 걸린 경우(`above_matched_mean`, `over_three_times_track_median`): 해당 학습은 `investigate`로 남기고 다른 예제는 이어서 돌린다.
+- 발산(`nonfinite`), 실행 실패, 검증 실패: 지금처럼 모델 전체를 멈춘다.
+
+오차가 큰 결과도 비교 대상이다. 빼거나 숨기지 않고 표에 싣는다.
+
+### 실행 순서
+
+Oracle의 `Phase01/v2`에서 실행한다. 실행 중인 학습은 끝까지 두며, 한 번에 한 건만 돌린다.
+
+1. 이 브랜치의 `tools/review38`, `tools/scale_audit`, `docs/PROTOCOL38.md`를 가져온다. `PYTHONPATH`는 37차 실행에 쓰던 값 앞에 `tools/review38`을 더한다.
+2. `python statistics38.py --train-only`: MGN-AR 통계 12개를 만든다. 학습 설계만 읽는다.
+3. `python cycles38.py --check`: 장부를 읽기만 한다. 모델별 상태, 다시 할 예제, 새 ID가 102건 명세에 맞는지를 출력한다. 오류가 나면 여기서 멈춘다.
+4. `python cycles38.py --approved`: 새 학습과 GeoTransolver의 남은 학습을 돌린다. 37차 실행이 끝난 뒤에만 시작된다.
+5. `python cycles38.py --parent`: 별도 프로세스로 켠다. 기존 배차가 끝나기를 기다렸다가 Crashtral과 정적 예제를 이어서 돌린다.
+
+기존 배차를 원래 명령으로 다시 켜면 안 된다. `ledger26.initialize`가 멈춘 모델의 대기 작업을 모두 `diagnose`로 닫는다.
+
+첫 학습이 시작되면 노트북 기록에서 `output scale` 또는 `noisy statistics` 줄의 값을 확인한다. 중지는 `out/review38/STOP` 파일을 만든다.
+
+실행 중이던 모델은 그 학습이 끝난 뒤 바뀐다. 그 사이 이전 설정의 학습이 한두 건 더 끝날 수 있고, 그 학습은 새 ID로 다시 돈다. 실행 실패로 멈춘 모델은 자동으로 바뀌지 않는다.
+
+### E02 추가 해석
+
+`tools/review38/pack38.py`가 저각도 학습 설계 12건을 더한 E02 학습 자료를 만든다. 학습은 40건에서 52건이 되고, 검증 6건과 시험 10건은 그대로다. 표준화, 출력 배율, MGN-AR 통계도 52건으로 다시 구한다. 추가 해석 8건으로 만든 작은 묶음에서 끝까지 돌아가는 것을 확인했다.
+
+    python pack38.py RAW EXTRA OUTPUT
+
+40건 결과는 그대로 두고, 7개 모델을 52건으로 한 번씩 더 돌려 전후를 함께 보고한다. 이 7건의 실행 명세는 아직 없다. 위 대기열이 정상으로 도는 것을 확인한 뒤 추가한다.

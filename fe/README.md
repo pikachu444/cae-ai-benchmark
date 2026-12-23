@@ -58,3 +58,5 @@ They are not part of the frozen v2 split. Results trained with them are reported
 - The models output every 0.5 ms. Even exact values at those times miss the TMAX value by up to 10.4 % in E09 (3.1 % on average) and at most 0.9 % elsewhere.
 - Folding is sensitive to rounding. The rerun and the original batch, on different machines, stop the impactor within 0.05 % in E02, E03, E04, E08 and E09, within 0.21 % in E05 and E07, but up to 1.1 % apart in E06, 2.5 % in E01 and 6.5 % in E10.
 - E02 has a clamped edge and no floor. In strongly crushed designs folds pass below the clamped plane.
+
+`study1/extra_e02_index.csv` lists the 12 designs with the columns of `conf/index.csv`. `tools/review38/pack38.py` merges them with the 40 existing training designs into a separate training pack.
