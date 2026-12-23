@@ -34,6 +34,10 @@ Every model misses the two E02 validation designs near 2 degrees (52 to 174 % re
     python extra_e02.py > extra.csv
     python run_tmax.py OUTPUT --index extra.csv --split train --jobs 4
 
+All 12 were solved with OpenCourant and pass the study-1 quality gate (`study1/extra_e02_results.csv`).
+
+They show why the range is hard. Between about 2 and 5 degrees the tube either crushes along its axis (struck edge moves less than 25 mm sideways) or tilts over (36 to 122 mm), and gauge decides which: at 3.7 degrees and 1.50 mm it crushes, at 3.9 degrees and 1.67 mm it tilts. The two failed validation designs lie at this change. `E02_0208` (2.92 degrees, 1.65 mm) happens to be close to validation design `E02_0074` (2.63 degrees, 1.61 mm), which has to be stated with any improvement on it.
+
 They are not part of the frozen v2 split. Results trained with them are reported next to the original ones, never in their place.
 
 ## Known limits
