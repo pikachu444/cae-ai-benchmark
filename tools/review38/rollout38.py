@@ -29,11 +29,11 @@ from revision36 import (
     validate,
 )
 from rollout37 import Revision, fresh, replacement
-from statistics38 import TABLE
 
 from context import V, commit, now, rd, sha
 
 D = V / "out/review38"
+TABLE = D / "statistics.json"  # statistics38.py needs torch, the queue has none
 HERE = V / "tools/review38"
 RULE = V / "docs/PROTOCOL38.md"
 

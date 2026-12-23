@@ -10,12 +10,12 @@
 |MGN-AR 충돌 12개 예제|학습 잡음을 포함한 정규화 통계(`recalibrate.py`)|`eq38-…`|
 |GeoTransolver, Crashtral 두 크기, 정적 예제|없음|그대로|
 
-학습률, 시드 41, 8,000회, 배치 1, 설계 입력, 분할, 채점은 바꾸지 않는다. 이전 설정으로 끝난 학습은 점수와 파일을 그대로 두고 비교표에서만 새 결과로 바꾼다. 12월 24일 07시 기준 다시 할 학습은 11건이다.
+학습률, 시드 41, 8,000회, 배치 1, 설계 입력, 분할, 채점은 바꾸지 않는다. 이전 설정으로 끝난 학습은 점수와 파일을 그대로 두고 비교표에서만 새 결과로 바꾼다. 12월 24일 07시 40분 장부 기준 다시 할 학습은 17건이다. 적용 전에 이전 설정으로 끝나는 학습이 있으면 더 늘어난다.
 
-- Transolver: E02, E03, E06, E07, E08
+- Transolver: E01~E10
 - MeshGraphNet: E02, E07, E08
 - FIGConvUNet: E07, E08
-- MGN-AR: E08
+- MGN-AR: E07, E08
 
 37차의 `retain` 판정과 다른 결정이다. 37차 규칙은 E08과 E09에서 네 쌍 모두 5% 이상 좋아져야 채택한다. 세 모델 모두 E09는 크게 좋아졌지만 E08은 거의 같거나 0.1~0.3%p 나빠졌다. GeoTransolver만 고치면 모델 사이의 조건이 달라지므로 네 모델에 같은 식을 쓴다. 37차 판정 파일은 지우지 않으며, 결과를 본 뒤 내린 결정임을 보고서에 적는다.
 
@@ -32,8 +32,8 @@
 
 Oracle의 `Phase01/v2`에서 실행한다. 실행 중인 학습은 끝까지 두며, 한 번에 한 건만 돌린다.
 
-1. 이 브랜치의 `tools/review38`, `tools/scale_audit`, `docs/PROTOCOL38.md`를 가져온다. `PYTHONPATH`는 37차 실행에 쓰던 값 앞에 `tools/review38`을 더한다.
-2. `python statistics38.py --train-only`: MGN-AR 통계 12개를 만든다. 학습 설계만 읽는다.
+1. 이 브랜치의 `tools/review38`, `tools/scale_audit`, `docs/PROTOCOL38.md`, `fe/study1/extra_e02_index.csv`, `conf/index.csv`(없을 때만)를 가져온다. `PYTHONPATH`는 37차 실행에 쓰던 값 앞에 `tools/review38`을 더한다.
+2. `python statistics38.py --train-only`: MGN-AR 통계 12개를 만든다. torch가 있는 환경에서 실행한다. 학습 설계만 읽는다. 이미 만든 파일은 다시 쓴다.
 3. `python cycles38.py --check`: 장부를 읽기만 한다. 모델별 상태, 다시 할 예제, 새 ID가 102건 명세에 맞는지를 출력한다. 오류가 나면 여기서 멈춘다.
 4. `python cycles38.py --approved`: 새 학습과 GeoTransolver의 남은 학습을 돌린다. 37차 실행이 끝난 뒤에만 시작된다.
 5. `python cycles38.py --parent`: 별도 프로세스로 켠다. 기존 배차가 끝나기를 기다렸다가 Crashtral과 정적 예제를 이어서 돌린다.

@@ -98,8 +98,8 @@ def retire(book, model, originals):
     for k, old in originals.items():
         if book["jobs"][k] != old:
             raise ValueError(f"{k} changed after it was recorded")
-        if old["stage"] == "reserved":
-            book["jobs"][k].update(stage="diagnose", reason=RETIRED)
+        if old["stage"] in ("reserved", "diagnose") and not old.get("score"):
+            book["jobs"][k].update(stage="diagnose", reason=RETIRED, prior_reason=old.get("reason"))
         elif old["stage"] not in CLOSED:
             raise ValueError(f"{k}: {old['stage']}")
     del book["model_hold"][model]

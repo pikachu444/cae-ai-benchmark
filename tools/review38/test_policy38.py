@@ -1,4 +1,6 @@
+import ast
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 from policy38 import (
@@ -99,6 +101,29 @@ def test_numbers_are_checked():
         attach({}, "meshgraphnet_ar", None, stats)
 
 
+def test_queue_needs_no_torch():
+    """The queue runs in an environment without torch, unlike these tests."""
+    root = Path(__file__).resolve().parents[2]
+    files = {}
+    for f in (*(root / "tools").rglob("*.py"), *(root / "src").glob("*.py")):
+        files.setdefault(f.stem, []).append(f)
+
+    def reach(name, seen):
+        for f in files.get(name, []):
+            if f not in seen:
+                seen.add(f)
+                for n in ast.parse(f.read_text()).body:
+                    names = [a.name for a in n.names] if isinstance(n, ast.Import) else []
+                    if isinstance(n, ast.ImportFrom) and n.module:
+                        names = [n.module]
+                    for x in names:
+                        assert x.split(".")[0] != "torch", f
+                        reach(x.split(".")[0], seen)
+        return seen
+
+    assert root / "tools/review38/rollout38.py" in reach("cycles38", set())
+
+
 @pytest.mark.parametrize("stage", ["measuring", "training", "profiled", "parked"])
 @pytest.mark.parametrize("ex", ["E07", "E8"])
 def test_running_job_is_not_interrupted(stage, ex):
@@ -114,6 +139,7 @@ def test_switch_keeps_results_and_frees_the_static_jobs():
     finish(q, "transolver", "E08")
     finish(q, "transolver", "E06", "investigate")
     q["model_hold"]["transolver"] = dict(id=key("transolver", "E06"), reason="above_matched_mean")
+    q["jobs"][key("transolver", "E04")].update(stage="diagnose", reason="earlier hold")
     assert hold(q, "transolver", "now")
     assert q["model_hold"]["transolver"]["reason"] == HOLD and "transolver" in q["held"]
     assert q["output38"]["transolver"]["prior_hold"]["reason"] == "above_matched_mean"
