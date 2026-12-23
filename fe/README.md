@@ -38,6 +38,8 @@ All 12 were solved with OpenCourant and pass the study-1 quality gate (`study1/e
 
 They show why the range is hard. Between about 2 and 5 degrees the tube either crushes along its axis (struck edge moves less than 25 mm sideways) or tilts over (36 to 122 mm), and gauge decides which: at 3.7 degrees and 1.50 mm it crushes, at 3.9 degrees and 1.67 mm it tilts. The two failed validation designs lie at this change. `E02_0208` (2.92 degrees, 1.65 mm) happens to be close to validation design `E02_0074` (2.63 degrees, 1.61 mm), which has to be stated with any improvement on it.
 
+At 800 updates (seed 41) the additions do not help yet: validation error goes from 36.7 to 37.3 % with Transolver and from 41.6 to 40.4 % with MeshGraphNet. At that length the models also miss the crushing designs they are trained on, predicting 10 to 60 mm of sideways motion where FE has almost none, so the short test cannot separate missing data from unfinished training. The 8,000-update comparison decides whether E02 is retrained.
+
 They are not part of the frozen v2 split. Results trained with them are reported next to the original ones, never in their place.
 
 ## Known limits
