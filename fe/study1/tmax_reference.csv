@@ -1,0 +1,125 @@
+run_id,example,quantity,nodes,maximum_tmax_mm,maximum_05ms_mm,maximum_2ms_mm,impactor_travel_tmax_mm,stopped_before_end
+E01_0006,E01_square_tube_axial,struck edge,48,83.9127,83.9031,83.8722,80.7002,True
+E01_0015,E01_square_tube_axial,struck edge,48,58.435,58.4174,58.2122,55.1543,True
+E01_0022,E01_square_tube_axial,struck edge,48,34.6497,34.6495,34.3338,32.8384,True
+E01_0034,E01_square_tube_axial,struck edge,48,67.5744,67.5708,67.4761,66.6857,True
+E01_0041,E01_square_tube_axial,struck edge,48,112.6174,112.6171,112.6171,110.2778,True
+E01_0049,E01_square_tube_axial,struck edge,48,62.6681,62.6525,62.6456,60.2915,True
+E01_0074,E01_square_tube_axial,struck edge,48,123.392,123.3921,123.3431,122.8242,False
+E01_0077,E01_square_tube_axial,struck edge,48,79.5461,79.5407,79.2812,77.1912,True
+E01_0081,E01_square_tube_axial,struck edge,48,92.1613,92.16,92.16,91.3691,True
+E01_0097,E01_square_tube_axial,struck edge,48,104.8059,104.7962,104.6564,102.7393,True
+E01_0116,E01_square_tube_axial,struck edge,48,49.207,49.1864,49.0107,47.3367,True
+E02_0004,E02_round_tube_oblique,struck edge,48,173.2208,173.2143,173.2143,87.8248,True
+E02_0009,E02_round_tube_oblique,struck edge,48,168.765,168.7647,168.7022,132.1952,True
+E02_0011,E02_round_tube_oblique,struck edge,48,183.8283,183.8251,183.8001,152.1698,True
+E02_0015,E02_round_tube_oblique,struck edge,48,166.2668,166.2665,166.2497,131.768,True
+E02_0022,E02_round_tube_oblique,struck edge,48,280.7731,280.7698,280.5926,197.0476,True
+E02_0026,E02_round_tube_oblique,struck edge,48,47.1682,47.1574,47.0566,42.3792,True
+E02_0027,E02_round_tube_oblique,struck edge,48,175.6129,175.6119,175.589,134.452,True
+E02_0057,E02_round_tube_oblique,struck edge,48,206.9246,206.9246,206.8826,148.3802,True
+E02_0066,E02_round_tube_oblique,struck edge,48,141.5977,141.5971,141.4476,63.3137,True
+E02_0075,E02_round_tube_oblique,struck edge,48,288.2282,288.1861,287.6645,194.8045,True
+E03_0001,E03_hat_beam_3pt_bend,mid-span section,68,59.7697,59.7697,59.6554,51.8074,False
+E03_0009,E03_hat_beam_3pt_bend,mid-span section,68,35.4361,35.4361,35.1166,30.7048,True
+E03_0010,E03_hat_beam_3pt_bend,mid-span section,68,30.1777,30.1597,30.1597,25.6883,True
+E03_0033,E03_hat_beam_3pt_bend,mid-span section,68,42.6163,42.5999,42.2944,36.8002,True
+E03_0035,E03_hat_beam_3pt_bend,mid-span section,68,54.3244,54.3244,54.258,47.1619,False
+E03_0037,E03_hat_beam_3pt_bend,mid-span section,68,73.9984,73.9983,73.7557,65.3476,False
+E03_0039,E03_hat_beam_3pt_bend,mid-span section,34,47.7427,47.7427,47.6826,40.6657,False
+E03_0051,E03_hat_beam_3pt_bend,mid-span section,34,34.1798,34.1626,33.8942,28.8662,True
+E03_0053,E03_hat_beam_3pt_bend,mid-span section,34,35.88,35.8568,35.4109,30.7974,True
+E03_0089,E03_hat_beam_3pt_bend,mid-span section,34,30.541,30.5341,30.3114,25.8822,True
+E03_0094,E03_hat_beam_3pt_bend,mid-span section,34,36.0899,36.088,35.9772,31.3503,True
+E03_0102,E03_hat_beam_3pt_bend,mid-span section,34,29.8646,29.8581,29.507,25.1732,True
+E03_0118,E03_hat_beam_3pt_bend,mid-span section,34,36.8844,36.8734,36.8161,32.1104,True
+E03_0150,E03_hat_beam_3pt_bend,mid-span section,68,26.7513,26.7338,26.7338,22.6887,True
+E04_0003,E04_plate_ball_impact,plate,5776,18.3024,18.1728,16.7414,18.5422,True
+E04_0008,E04_plate_ball_impact,plate,5776,16.7723,16.6807,15.4109,17.0068,True
+E04_0026,E04_plate_ball_impact,plate,5776,14.6192,14.6177,13.864,14.8471,True
+E04_0030,E04_plate_ball_impact,plate,5776,17.3549,17.223,15.5438,17.5977,True
+E04_0034,E04_plate_ball_impact,plate,5776,17.9223,17.9193,17.0222,18.1679,True
+E04_0043,E04_plate_ball_impact,plate,5776,14.4736,14.4087,13.2592,14.7353,True
+E04_0055,E04_plate_ball_impact,plate,5776,16.8179,16.7725,15.6176,17.0744,True
+E04_0058,E04_plate_ball_impact,plate,5776,17.6693,17.5604,16.2529,17.9099,True
+E04_0062,E04_plate_ball_impact,plate,5776,14.6277,14.4968,13.2444,14.8507,True
+E04_0080,E04_plate_ball_impact,plate,5776,17.0596,16.9129,15.3064,17.2872,True
+E04_0084,E04_plate_ball_impact,plate,5776,16.4411,16.4176,15.7485,16.6904,True
+E04_0091,E04_plate_ball_impact,plate,5776,17.817,17.8156,17.0136,18.0663,True
+E04_0101,E04_plate_ball_impact,plate,5776,18.7336,18.6542,17.2503,18.9867,True
+E04_0109,E04_plate_ball_impact,plate,5776,17.2184,17.2154,16.338,17.4668,True
+E04_0148,E04_plate_ball_impact,plate,5776,19.7092,19.6924,18.4356,19.9581,True
+E05_0018,E05_tube_shape_variants,struck edge,48,49.7194,49.7178,49.6445,48.0034,True
+E05_0019,E05_tube_shape_variants,struck edge,48,48.0231,48.0185,47.8162,46.674,True
+E05_0066,E05_tube_shape_variants,struck edge,48,77.9941,77.9863,77.9863,77.1989,True
+E05_0069,E05_tube_shape_variants,struck edge,48,69.5975,69.5779,69.5779,68.5487,True
+E05_0070,E05_tube_shape_variants,struck edge,48,55.1613,55.1545,55.0701,54.9945,True
+E05_0082,E05_tube_shape_variants,struck edge,48,58.8603,58.8567,58.7405,58.1302,True
+E05_0084,E05_tube_shape_variants,struck edge,48,44.5464,44.546,44.4093,44.6115,True
+E05_0086,E05_tube_shape_variants,struck edge,48,59.5163,59.5159,59.0508,58.0621,True
+E05_0098,E05_tube_shape_variants,struck edge,48,74.3008,74.2823,74.2754,73.4223,True
+E05_0102,E05_tube_shape_variants,struck edge,48,60.1635,60.1395,60.1395,60.4147,True
+E05_0108,E05_tube_shape_variants,struck edge,48,55.829,55.8229,55.6561,56.0874,True
+E05_0110,E05_tube_shape_variants,struck edge,48,53.1286,53.1258,53.1258,52.5625,True
+E05_0130,E05_tube_shape_variants,struck edge,48,57.6982,57.6886,57.5282,57.9162,True
+E06_0005,E06_double_hat_rail_welded,struck edge,54,68.1979,68.19,67.906,45.2137,True
+E06_0024,E06_double_hat_rail_welded,struck edge,54,79.0871,79.0691,78.8239,54.8724,True
+E06_0033,E06_double_hat_rail_welded,struck edge,54,70.4208,70.4191,70.4191,50.3057,True
+E06_0035,E06_double_hat_rail_welded,struck edge,54,68.4056,68.3876,68.3318,44.7261,True
+E06_0048,E06_double_hat_rail_welded,struck edge,54,82.1498,82.1497,81.9563,58.5251,True
+E06_0054,E06_double_hat_rail_welded,struck edge,54,103.7574,103.7578,103.6242,85.9974,True
+E06_0058,E06_double_hat_rail_welded,struck edge,54,77.5819,77.5764,77.3628,52.7413,True
+E06_0066,E06_double_hat_rail_welded,struck edge,54,96.8274,96.8066,96.5799,75.0792,True
+E06_0101,E06_double_hat_rail_welded,struck edge,54,84.313,84.2946,84.2946,60.4422,True
+E06_0103,E06_double_hat_rail_welded,struck edge,54,78.1321,78.1318,77.9848,56.4347,True
+E06_0106,E06_double_hat_rail_welded,struck edge,54,88.6726,88.6698,88.5052,66.5402,True
+E06_0116,E06_double_hat_rail_welded,struck edge,54,92.3511,92.3452,92.2567,71.1044,True
+E07_0002,E07_bumper_crashbox,bumper,1762,67.7908,67.7543,67.6224,63.0154,True
+E07_0011,E07_bumper_crashbox,bumper,1762,35.1301,35.0753,34.9483,32.4524,True
+E07_0021,E07_bumper_crashbox,bumper,1762,34.3521,34.3282,34.0325,32.5721,True
+E07_0022,E07_bumper_crashbox,bumper,1762,44.6979,44.6518,44.6518,39.2528,True
+E07_0032,E07_bumper_crashbox,bumper,1762,47.028,47.0222,46.8207,42.4117,True
+E07_0056,E07_bumper_crashbox,bumper,1762,46.4246,46.3979,46.3356,40.7397,True
+E07_0059,E07_bumper_crashbox,bumper,1762,24.9354,24.9137,24.4452,21.9504,True
+E07_0074,E07_bumper_crashbox,bumper,1762,56.1679,56.1457,56.1275,50.9432,True
+E07_0090,E07_bumper_crashbox,bumper,1762,51.9704,51.9657,51.8937,46.9597,True
+E07_0096,E07_bumper_crashbox,bumper,1762,54.383,54.383,54.383,49.3318,True
+E07_0109,E07_bumper_crashbox,bumper,1762,32.5606,32.5273,32.1756,29.3706,True
+E07_0112,E07_bumper_crashbox,bumper,1762,76.4833,76.4552,76.1531,70.9049,True
+E08_0015,E08_door_side_pole,inner_panel,1539,24.334,24.2396,24.1822,32.6901,True
+E08_0017,E08_door_side_pole,inner_panel,1539,20.417,20.353,19.5272,31.1009,True
+E08_0029,E08_door_side_pole,inner_panel,1539,17.3128,17.3009,16.6504,28.9788,True
+E08_0035,E08_door_side_pole,inner_panel,1539,21.9136,21.9135,21.4071,31.132,True
+E08_0047,E08_door_side_pole,inner_panel,1539,23.1789,23.1783,22.6143,33.9067,True
+E08_0070,E08_door_side_pole,inner_panel,1539,18.6928,18.6409,17.7323,28.2117,True
+E08_0089,E08_door_side_pole,inner_panel,1539,24.6121,24.5684,24.2226,34.3884,True
+E08_0095,E08_door_side_pole,inner_panel,1539,22.0989,22.0847,21.516,33.1193,True
+E08_0097,E08_door_side_pole,inner_panel,1539,20.9102,20.9102,20.3483,30.9032,True
+E08_0108,E08_door_side_pole,inner_panel,1539,24.9336,24.8345,24.6977,33.7811,True
+E08_0120,E08_door_side_pole,inner_panel,1539,24.3427,24.338,23.8217,32.5959,True
+E08_0125,E08_door_side_pole,inner_panel,1539,22.51,22.4975,22.0165,31.0741,True
+E08_0131,E08_door_side_pole,inner_panel,1539,19.1554,19.143,18.5497,27.9337,True
+E08_0140,E08_door_side_pole,inner_panel,1539,21.4158,21.4054,20.8885,31.9299,True
+E09_0001,E09_battery_underbody,module_left+module_right,1796,3.9987,3.8658,2.5728,16.166,True
+E09_0038,E09_battery_underbody,module_left+module_right,1796,1.9641,1.9134,0.8482,14.1821,True
+E09_0076,E09_battery_underbody,module_left+module_right,1796,5.7941,5.7514,4.8734,17.5978,True
+E09_0080,E09_battery_underbody,module_left+module_right,1796,3.059,3.0112,1.7833,15.2225,True
+E09_0088,E09_battery_underbody,module_left+module_right,1796,4.2978,4.1487,3.7854,16.2132,True
+E09_0091,E09_battery_underbody,module_left+module_right,1796,2.5644,2.2976,2.242,15.0524,True
+E09_0106,E09_battery_underbody,module_left+module_right,1796,2.6674,2.5523,2.0938,14.9418,True
+E09_0108,E09_battery_underbody,module_left+module_right,1796,4.3587,4.1395,3.1091,16.3028,True
+E09_0121,E09_battery_underbody,module_left+module_right,1796,6.3137,6.304,5.3854,18.127,True
+E09_0131,E09_battery_underbody,module_left+module_right,1796,4.0087,3.9684,2.5997,16.0411,True
+E09_0133,E09_battery_underbody,module_left+module_right,1796,4.1925,3.9192,3.8565,16.3417,True
+E09_0134,E09_battery_underbody,module_left+module_right,1796,3.6886,3.5274,3.5274,16.096,True
+E09_0139,E09_battery_underbody,module_left+module_right,1796,1.8859,1.869,1.0119,14.1056,True
+E09_0146,E09_battery_underbody,module_left+module_right,1796,4.6431,4.6021,3.3153,16.5272,True
+E09_0148,E09_battery_underbody,module_left+module_right,1796,4.3411,4.2797,3.5561,16.3091,True
+E09_0149,E09_battery_underbody,module_left+module_right,1796,3.5836,3.4871,3.4871,15.7735,True
+E10_0019,E10_simple_front_end,cross_member,1370,32.4754,32.4754,32.4121,111.925,True
+E10_0025,E10_simple_front_end,cross_member,1370,18.7265,18.7196,18.6835,87.1527,True
+E10_0029,E10_simple_front_end,cross_member,1370,73.6625,73.6598,73.3805,151.1348,True
+E10_0060,E10_simple_front_end,cross_member,1370,30.7059,30.7043,30.6166,110.6792,True
+E10_0063,E10_simple_front_end,cross_member,1370,48.5092,48.5019,48.4849,128.7366,True
+E10_0065,E10_simple_front_end,cross_member,1370,82.9187,82.9127,82.8364,156.9858,True
+E10_0069,E10_simple_front_end,cross_member,1370,107.7943,107.7936,107.7866,179.2238,True

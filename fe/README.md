@@ -13,7 +13,7 @@ Do not use the generators in the archived `crashbench` package for study 1. They
 
 `study1/run_tmax.py` solves designs with OpenCourant and requests TMAX, the maximum over all solver cycles, so a reported maximum does not depend on the output step. The TMAX cards have to be in the engine file before the starter runs. Added later, the engine reports no error and writes zeros.
 
-`study1/quantities.py` defines the compared maximum of each example once, for FE and for the models: largest displacement magnitude over a fixed node set.
+`study1/tmax_reference.csv` lists the values for the 124 test designs. `study1/quantities.py` defines the compared maximum of each example once, for FE and for the models: largest displacement magnitude over a fixed node set.
 
 | Example | Node set |
 |---|---|
@@ -29,5 +29,15 @@ Do not use the generators in the archived `crashbench` package for study 1. They
 
 ## Known limits
 
-- E03 ends at 10.05 ms. In 53 of 142 designs (43 train, 6 validation, 4 test) the impactor is still moving, so their maximum is the maximum up to 10 ms.
+- E03 ends at 10.05 ms. In 53 of 142 designs (43 train, 6 validation, 4 test) the impactor is still moving, so the compared value is the maximum up to 10 ms, for FE and models alike. Solved to 30 ms, the four test designs peak higher:
+
+| Design | Up to 10 ms (mm) | Whole event (mm) | Peak time (ms) |
+|---|---:|---:|---:|
+| E03_0001 | 59.7 | 64.8 | 14.5 |
+| E03_0035 | 54.3 | 55.6 | 12.0 |
+| E03_0037 | 73.8 | 101.5 | 22.0 |
+| E03_0039 | 47.7 | 49.0 | 12.0 |
+
+- The models output every 0.5 ms. Even exact values at those times miss the TMAX value by up to 10.4 % in E09 (3.1 % on average) and at most 0.9 % elsewhere.
+- Folding is sensitive to rounding. The rerun and the original batch, on different machines, stop the impactor within 0.05 % in E02, E03, E04, E08 and E09, but up to 1.1 % apart in E06, 2.5 % in E01 and 6.5 % in E10.
 - E02 has a clamped edge and no floor. In strongly crushed designs folds pass below the clamped plane.
