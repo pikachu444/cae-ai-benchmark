@@ -44,3 +44,11 @@ def test_clock_real_adapter():
     for j in range(1,13):
         y=net(x,torch.zeros(3,LOCAL),torch.arange(27).float(),frame=j)
         assert torch.allclose(y-x,torch.full_like(x,(j-1)/12),atol=1e-6)
+
+
+def test_two_workers_do_not_share_e10():
+    from replay36 import assigned
+    solo=assigned(["--development"])
+    paired=assigned(["--development","--separate-e10"])
+    assert set(paired)=={"E07","E08","E09"}
+    assert tuple(paired)+("E10",)==solo
