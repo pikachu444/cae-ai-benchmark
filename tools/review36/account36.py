@@ -1,10 +1,9 @@
 """Measure telemetry coverage independently of the ML score, including gaps and clock changes."""
 from datetime import datetime,timezone,timedelta
 from statistics import median
-from context import V,rd,sha,now,dump,rows,table,commit
+from context import V,rd,sha,now,dump,table
 from policy36 import ROOT as D,TASKS,key
-from continue34 import ROOT, PC,PLAN
-from forecast34 import envelope,speed
+from continue34 import PC, PLAN
 from power30 import classify,intervals,stream,ROOT as P
 
 KST=timezone(timedelta(hours=9))
@@ -23,13 +22,20 @@ def instrument():
     assert all(x['t']<=y['t'] for x,y in zip(measurements,measurements[1:]))
     out=[]
     q=rd(PC/'owners.json')
-    for k in list(rd(PLAN))+[key(*t) for t in TASKS]:
-        w=V/'out/review21'/k if k in q['jobs'] else D/'gpu'/k
+    main=set(rd(PLAN))
+    if 'revision36' in q:
+        link=D/'main/map.json'
+        assert sha(link)==q['revision36']['map']
+        main.update(rd(link).values())
+    for k in sorted(main)+[key(*t) for t in TASKS]:
+        w=V/'out/review21'/k if k in main else D/'gpu'/k
         if not (w/'verified.json').is_file():continue
         j=rd(w/'result.json')
         assert rd(w/'verified.json')['result']==sha(w/'result.json')
-        t0,t1=j['started'],j['ended']
-        solo=rd(w/'run.json').get('solo',True)
+        cfg=rd(w/'run.json')
+        assert cfg['run_id']==j['run_id'] and rd(w/'verified.json')['config']==sha(w/'run.json')
+        t0,t1=cfg['started'],j['ended']
+        solo=cfg.get('solo',True) and not q['jobs'].get(k,{}).get('overlap',False)
         flags=classify(t0,t1,periods,measurements,solo,event['at']>=t1)
         out.append(dict(id=k,start=local(t0),end=local(t1),**flags))
     table(D/'timing.csv',out)
@@ -41,17 +47,8 @@ def instrument():
     dump(D/'coverage.json',info)
     return info
 
-def eta():
-    q=rd(PC/'owners.json')
-    snap=rd(ROOT/'current.json')
-    k,j=next(iter(snap['states'].items()))
-    if q['jobs'][k]['stage']!='training':return
-    e=envelope(rd(PLAN),q,snap['at'],rd(PC/'summary.json')['forecast']['per_update'],
-        rd(V/'out/review22/mesh/sizes.json'),speed(),dict(key=k,state=j['state']),fe=0)
-    e.update(code=commit(),step=j['state']['step'],job=k,source=sha(__file__))
-    dump(D/'forecast.json',e)
-    return e['counts'],e['conditional']
-
 if __name__=='__main__':
     print(instrument())
-    print(eta())
+    from effective36 import snapshot
+    estimate=snapshot()
+    print(estimate['counts'],estimate['conditional'])
