@@ -168,7 +168,9 @@ def run(row, output):
     coords, shells, part = rest_mesh(folder / (rid + ".k"))
     own = (ids > 0) & (ids <= len(coords))
     chosen = node_set(ex, coords, shells, part, meta["parts"])
-    grid = [int(abs(np.array([t for t, _, _ in frames]) - x).argmin()) for x in np.arange(2, frames[-1][0], 2.0)]
+    grid = [
+        int(abs(np.array([t for t, _, _ in frames]) - x).argmin()) for x in np.arange(2, frames[-1][0], 2.0)
+    ]
     result = dict(
         run_id=rid,
         example=row["example"],
@@ -181,7 +183,9 @@ def run(row, output):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("output", type=Path)
     parser.add_argument("--split", default="test")
     parser.add_argument("--only", nargs="*", help="run IDs")
