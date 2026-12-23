@@ -10,6 +10,7 @@ Comparison of learned surrogates for structural crash and static analysis on our
 |---|---|
 | `src/`, `conf/`, `docs/` | Study 1, version 2: audited model setups, training protocol, evaluation, fidelity audit |
 | `study2/` | Study 2: shape-varying examples, geometry and FE generation |
+| `fe/` | Study 1 deck generators and maxima over all solver cycles |
 
 `main` is the only branch and always holds the latest work.
 
