@@ -158,7 +158,7 @@ def ready(q, live):
     return None
 
 
-def ahead(r):
+def ahead(r, check=guard):
     """Wait for a successful handover. Do not take an unverified or active slot."""
     while True:
         q = rd(BOOK)
@@ -170,7 +170,7 @@ def ahead(r):
                 live = rd(ROOT / "current.json")
                 if owner != ready(q, live):
                     continue
-                guard()
+                check()
                 if owner != "idle":
                     start = time.monotonic()
                     claim = ROOT / "claims" / owner
@@ -191,6 +191,34 @@ def ahead(r):
         time.sleep(0.25 if live.get("terminal") else 2)
 
 
+def one(ledger, worker, owner, wave):
+    """Use the already-held device lease for one main, including its profile."""
+    guard()
+    dump(
+        MAIN / "lease.json",
+        dict(at=now(), previous=owner, wave=wave, contract=sha(CONTRACT)),
+    )
+    while True:
+        digest = ledger.claim()
+        assert digest
+        packet = ledger.check_wave(digest)
+        (k,) = packet["claims"]
+        terminal = worker.monitor(digest)
+        result = worker.finalize(digest, terminal)
+        assert not result["failure"]["block"]
+        v = rd(SUB)["jobs"][k]
+        if v["stage"] == "profiled":
+            continue
+        print(now(), k, v["stage"], flush=True)
+        assert v["stage"] in ("verified", "investigate")
+        break
+    dump(
+        MAIN / "returned.json",
+        dict(at=now(), lease=sha(MAIN / "lease.json"), completed=k),
+    )
+    return k
+
+
 def dispatch():
     enable()
     r = configure()
@@ -201,28 +229,7 @@ def dispatch():
         if q["model_hold"] or all(v["stage"] == "verified" for v in q["jobs"].values()):
             break
         with contextmanager(ahead)(r) as (owner, wave):
-            dump(
-                MAIN / "lease.json",
-                dict(at=now(), previous=owner, wave=wave, contract=sha(CONTRACT)),
-            )
-            while True:
-                digest = ledger.claim()
-                assert digest
-                packet = ledger.check_wave(digest)
-                (k,) = packet["claims"]
-                terminal = worker.monitor(digest)
-                result = worker.finalize(digest, terminal)
-                assert not result["failure"]["block"]
-                v = rd(SUB)["jobs"][k]
-                if v["stage"] == "profiled":
-                    continue
-                print(now(), k, v["stage"], flush=True)
-                assert v["stage"] in ("verified", "investigate")
-                break
-            dump(
-                MAIN / "returned.json",
-                dict(at=now(), lease=sha(MAIN / "lease.json"), completed=k),
-            )
+            one(ledger, worker, owner, wave)
         time.sleep(3)
     dump(MAIN / "closure.json", dict(at=now(), proof=sha(SUB), held=q["model_hold"]))
 
