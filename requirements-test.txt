@@ -1,0 +1,6 @@
+numpy
+scipy
+zarr>=3
+vtk
+pytest
+torch
