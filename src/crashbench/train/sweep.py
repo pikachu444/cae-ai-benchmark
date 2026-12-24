@@ -168,6 +168,20 @@ def _cuda_group(group, rows, root, device, jobs_per_gpu):
         raise failure
 
 
+def _external_assignments(root: Path) -> dict[str, str]:
+    """An explicit per-output queue manifest can reserve jobs for a different worker."""
+    path = root / "external_assignments.json"
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    owner = data["owner"]
+    jobs = data["jobs"]
+    if (not isinstance(owner, str) or not owner or not isinstance(jobs, list)
+            or not all(isinstance(job, str) and job for job in jobs) or len(set(jobs)) != len(jobs)):
+        raise ValueError("invalid external training allocation")
+    return dict.fromkeys(jobs, owner)
+
+
 def specialist(configs: list[dict], root: Path, device: str, jobs_per_gpu: int = 2) -> None:
     """Use the run artifacts as the source of truth, even after a stale CSV."""
     if jobs_per_gpu < 1:
@@ -175,12 +189,16 @@ def specialist(configs: list[dict], root: Path, device: str, jobs_per_gpu: int =
     if device != "cpu" and not re.fullmatch(r"cuda(?::[0-9]+)?", device):
         raise ValueError("use cpu, cuda or cuda:<index>")
     root.mkdir(parents=True, exist_ok=True)
+    external = _external_assignments(root)
     rows, groups = [], {}
     for cfg in configs:
         directory = root / cfg["name"]
         row = dict(name=cfg["name"], example=cfg["examples"][0], model=cfg["model"],
                    device=device, status="pending", action="started", **_limits(cfg))
-        if reason := skip_reason(cfg):
+        if cfg["name"] in external:
+            row.update(status="delegated", action="skipped", reason=external[cfg["name"]])
+            logging.getLogger(__name__).info("Delegated %s to %s", cfg["name"], row["reason"])
+        elif reason := skip_reason(cfg):
             row.update(status="skipped", action="skipped", reason=reason)
             logging.getLogger(__name__).warning("Skipping %s. %s", cfg["name"], reason)
         elif (directory / "model.pt").is_file():
