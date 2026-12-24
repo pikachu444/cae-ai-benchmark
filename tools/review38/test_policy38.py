@@ -157,6 +157,18 @@ def test_switch_keeps_results_and_frees_the_static_jobs():
     assert q["jobs"][key("transolver", "E8")]["stage"] == "reserved" and quiet(q, "transolver")
 
 
+def test_side_experiments_are_left_alone():
+    q = book()
+    spec = dict(q["jobs"][key("meshgraphnet_ar", "E08")]["spec"], id="r19-a", role="comparison")
+    q["jobs"]["r19-a"] = dict(owner="oracle", stage="training", spec=spec, run_id="1")
+    side = deepcopy(q["jobs"]["r19-a"])
+    originals = deepcopy(dynamic(q["jobs"], "meshgraphnet_ar"))
+    assert len(originals) == 12 and "r19-a" not in originals
+    assert hold(q, "meshgraphnet_ar", "now")
+    retire(q, "meshgraphnet_ar", originals)
+    assert q["jobs"]["r19-a"] == side
+
+
 def test_switch_needs_the_hold_and_unchanged_records():
     q = book()
     originals = deepcopy(dynamic(q["jobs"], "meshgraphnet_ar"))

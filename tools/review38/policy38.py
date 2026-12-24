@@ -23,10 +23,13 @@ STREAMS = ("velocity", "mesh", "world", "output")
 
 
 def dynamic(jobs, model):
+    """The 12 main jobs. The book also holds side experiments such as r19-*, which stay as they are."""
     return {
         k: j
         for k, j in jobs.items()
-        if j["spec"]["model"] == model and j["spec"]["track"] in TRACKS
+        if j["spec"]["model"] == model
+        and j["spec"]["role"] == "main"
+        and j["spec"]["track"] in TRACKS
     }
 
 

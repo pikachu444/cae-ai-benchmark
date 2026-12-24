@@ -57,6 +57,7 @@ def check():
         redo = sorted(j["spec"]["ex"] for j in jobs.values() if j["stage"] in CLOSED)
         print(model, "finished before:", redo, "can switch now:", quiet(q, model))
         app, links = application(model)
+        assert set(links) == set(jobs), "roster and book list different main jobs"
         trial = deepcopy(q)
         if hold(trial, model, now()):
             retire(trial, model, {k: trial["jobs"][k] for k in links})
