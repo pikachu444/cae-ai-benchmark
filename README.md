@@ -43,12 +43,13 @@ The other tests in `src/` and `tools/` read files under `out/`, which exists onl
 | `archive/crashbench-final` | Last state of the phase-1 `crashbench` package |
 | `archive/laptop-study`, `archive/laptop-refactor` | Phase-1 working code from the laptop (checkpoints removed) |
 
-Two older pieces of work are kept in the history of `main` only. List or read them with `git ls-tree -r <commit>` and `git show <commit>:<file>`:
+Three older pieces of work are kept in the history of `main` only. List or read them with `git ls-tree -r <commit>` and `git show <commit>:<file>`:
 
 | Commit | Contents |
 |---|---|
 | `5560b45` | Unmerged trial that replaces the copied Crashtral code with the installed `crashtral` and `hidenn-ai` packages |
 | `0466f9e` | Server scripts of the study 2 example selection and pilots, before `study2/` |
+| `cab662f` | Last laptop version of the withdrawn phase-1 `crashbench` package, newer than tag `v1-withdrawn` |
 
 ## Rules followed
 
