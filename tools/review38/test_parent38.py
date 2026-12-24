@@ -154,3 +154,22 @@ def test_parent_still_refuses_a_blocked_book(cycles):
     cycles.lane["failure"]["block"] = True
     with pytest.raises(AssertionError):
         cycles.parent()
+
+
+def test_check_only_inspects_the_book_of_a_switched_model(cycles, monkeypatch, capsys):
+    """Its old jobs are closed, so planning the switch again would report false trouble."""
+    seen = []
+    book = dict(
+        jobs={},
+        model_hold={},
+        held=[],
+        continuous26=dict(wave=None, failure=dict(block=False)),
+        output38={m: dict(revision="d") for m in cycles.RATES},
+    )
+    cycles.rd = lambda path: book
+    cycles.compare = Box(guard=lambda: book)
+    cycles.Equal = lambda model: Box(safe=lambda: seen.append(model))
+    monkeypatch.setattr(cycles, "dynamic", lambda *a: pytest.fail("planned again"))
+    cycles.check()
+    assert seen == list(cycles.RATES)
+    assert capsys.readouterr().out.count("already switched") == len(seen)

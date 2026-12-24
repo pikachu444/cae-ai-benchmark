@@ -55,6 +55,10 @@ def check():
         )
     print("released here:", release(book, now()), "GeoTransolver:", release(sub, now()))
     for model in RATES:
+        if "revision" in q.get("output38", {}).get(model, {}):
+            Equal(model).safe()
+            print(model, "already switched, its book is intact")
+            continue
         jobs = dynamic(q["jobs"], model)
         redo = sorted(j["spec"]["ex"] for j in jobs.values() if j["stage"] in CLOSED)
         print(model, "finished before:", redo, "can switch now:", quiet(q, model))
