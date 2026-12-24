@@ -9,6 +9,12 @@ Do not use the generators in the archived `crashbench` package for study 1. They
 | E09 | tray rim at -55 mm, 8 mm between floor and module | rim at -60 mm, 12 mm |
 | E02 | fixed 65.05 ms end time | end time grows with gauge and angle |
 
+## Conversion and quality gate
+
+`convert/` holds the code that turned the OpenCourant output into the Zarr training data: `to_zarr.py` (converter), `qc.py` (quality gate, rule `contact-ke-v2`), `history.py` (force and energy histories) and `run_opencourant.ps1` (Windows runner; set `OPENCOURANT` to the solver folder). The Python files behave as in the solved batch (tag `archive/laptop-study`, folder `sims/`). The E02 end-time rule reads the deck generators, so put them on the path:
+
+    PYTHONPATH=fe/study1 python fe/convert/to_zarr.py RUN_DIRECTORY NEW_STORE.zarr
+
 ## Maxima
 
 `study1/run_tmax.py` solves designs with OpenCourant and requests TMAX, the maximum over all solver cycles, so a reported maximum does not depend on the output step. The TMAX cards have to be in the engine file before the starter runs. Added later, the engine reports no error and writes zeros.
