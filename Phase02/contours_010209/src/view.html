@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CAE · 설계별 3D 변위 비교</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--fg:#112f44;--muted:#536b7b;--teal:#006f69;--line:#d4dfe4;--paper:#fff;--bg:#edf2f4}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:1284px;padding:0 22px 30px;margin:auto}
+header,nav,.flex,.sheet,.group,.actions,.opts,.timeline{display:flex;align-items:center}
+header{min-height:66px;gap:14px;justify-content:space-between}
+.brand{display:flex;align-items:baseline;gap:14px}.brand strong{font-size:19px;letter-spacing:-.8px}.brand span,.tiny{font-size:11px;letter-spacing:1.5px;font-weight:800;color:var(--teal)}
+button,select{background:white;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:7px;font:inherit;font-weight:550;line-height:1.28;min-height:35px;padding:8px 13px;white-space:nowrap;touch-action:manipulation}
+button:hover{background:#e6f3f2}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #20b3a1;outline-offset:1px}
+nav{gap:5px}nav button{background:transparent;border:1px solid transparent;font-size:15px;color:#446072}nav button span{margin-right:6px;color:#117b74;font-weight:750}
+nav button.active{background:var(--fg);color:white}nav button.active span{color:#85e4d7}
+.sheet{border:1px solid #d7e0e4;box-shadow:0 3px 12px #233c5407;border-radius:14px;background:white;overflow:hidden;display:block}
+.actions,.opts{flex-wrap:wrap;justify-content:space-between;gap:8px;padding:13px 17px}
+.group{gap:4px}.group.segment{padding:3px;background:#edf3f5;border-radius:9px;gap:1px}
+.segment button{border:0;background:none;color:#4c6171;padding:7px 13px;min-height:32px}
+.segment button.active{background:white;box-shadow:0 1px 4px #00263a19;color:var(--teal);font-weight:800}
+#layouts button.active{background:#086e69;color:#fff}
+label{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:13px}
+select{padding-right:18px;color:var(--fg);max-width:245px;font-size:14px}
+#area{height:clamp(405px,54vh,650px);min-height:360px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 45% 45%,#fff 10%,#f3f7f9 85%);border-block:1px solid #dfe8ec}
+canvas{display:block}#cv{width:100%;height:100%;touch-action:none;cursor:grab}#cv:active{cursor:grabbing}
+.tag,.legend,#tri,#note,#focus,#message,.point{position:absolute;pointer-events:none}
+.tag{left:18px;top:14px;line-height:1.5;color:var(--fg);padding:6px 10px;background:#ffffffde;border:1px solid #dfe6eb;border-radius:7px;font-weight:750;font-size:14px;box-shadow:0 1px 3px #1d324307}
+.tag small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+#tag2{left:calc(50% + 12px)}
+#area.split:after{content:"";position:absolute;inset:0 auto 0 50%;border-left:1px solid var(--line);pointer-events:none}
+#area.split.vertical:after{inset:50% 0 auto 0;border-left:0;border-top:1px solid var(--line)}
+.vertical #tag2{left:12px;top:calc(50% + 10px)}
+#tri{left:10px;bottom:8px;width:82px;height:82px}
+#focus{right:14px;bottom:10px;font-size:12px;color:#476278;background:#ffffffdb;border-radius:6px;padding:4px 7px}
+#message{inset:0;display:grid;place-items:center;color:var(--muted);background:white;}
+#note{right:17px;top:15px;max-width:45%;font-variant-numeric:tabular-nums;background:#102d43ed;color:white;border-radius:7px;padding:8px 12px;font-size:13px}
+.point{width:12px;height:12px;transform:translate(-50%,-50%);background:#16364b;border-radius:100%;border:2px solid white;box-shadow:0 0 0 1px #193e57}
+#barrow{display:flex;align-items:center;gap:20px;padding:12px 20px 5px}
+#quantity{font-size:13px;font-weight:700;min-width:110px}
+#legend{flex:1}#ramp{height:11px;border-radius:2px;background:linear-gradient(90deg,#1839ac,#1379da,#03b9d6,#0bbc8e,#a1d951,#fadc43,#fb872e,#dc3024,#96133f)}
+#ticks{display:flex;justify-content:space-between;font-size:12px;color:#53677a;font-variant-numeric:tabular-nums;margin-top:2px}
+#max{font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}
+.opts{padding:10px 16px 13px;gap:7px}
+.opts button{font-size:13px;min-height:32px;padding:7px 10px}
+.opts button.active{background:#e5f5f1;border-color:#add7d3;color:#006b62}
+.opts .group{flex-wrap:wrap;gap:6px}
+.timeline{gap:12px;padding:8px 18px 10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{min-width:80px;cursor:pointer;accent-color:var(--teal);flex:1}
+.timeline strong{font-size:16px;color:var(--fg);min-width:66px;text-align:right}
+.timeline button{min-height:29px;padding:3px 11px}
+.blurb{display:grid;grid-template-columns:1.1fr 1fr;gap:30px;margin:18px 5px 10px}
+h1{margin:0 0 6px;font-size:20px;letter-spacing:-.7px}p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+#legendInfo{border-left:1px solid #ccd9df;padding-left:20px}#legendInfo b{font-size:14px;display:block;margin:0 0 4px}
+details{border-top:1px solid #d3dfe4;padding:10px 5px;color:var(--muted);font-size:13px}
+summary{cursor:pointer;font-weight:bold}details p{margin:8px 0;font-size:13px}
+#fallback img{width:100%;max-height:70vh;object-fit:contain}#fallback{padding:14px;text-align:center}
+body.photo header,body.photo .actions,body.photo .opts,body.photo .timeline,body.photo details,body.photo .blurb,body.photo #tag1,body.photo #focus,body.photo #tri,body.photo #barrow{display:none}
+body.photo main,body.photo .sheet,body.photo #area{margin:0;border:none;max-width:none;padding:0;border-radius:0;box-shadow:none;background:white}
+body.photo #area{height:100vh}
+@media(max-width:980px){
+ main{padding:0 12px 20px}.actions{gap:9px}.brand span{display:none}select{max-width:212px}.actions .group{flex-wrap:wrap}.opts{justify-content:start}
+}
+@media(max-width:740px){
+ main{padding:0 6px 14px}header{display:block;padding:10px 2px 8px}.brand{justify-content:space-between;flex-direction:row-reverse;margin:0 5px 8px}.brand strong{font-size:17px}.brand span{display:block;font-size:10px}
+ nav{gap:1px;justify-content:space-between}nav button{font-size:13px;padding:7px 3px;flex:auto;min-height:32px}nav button span{margin-right:3px}
+ .sheet{border-radius:10px}.actions{padding:8px;gap:6px}#modes{order:3;width:100%;display:flex;flex-wrap:nowrap}.segment button{padding:7px 8px;flex:1;font-size:13px;min-height:30px}
+ label{font-size:0;gap:0}select{font-size:13px;min-height:34px;max-width:200px;padding:6px 4px}.actions #test{max-width:164px}
+ #area{height:clamp(300px,43svh,500px);min-height:300px}#area.vertical{height:65svh;min-height:490px}
+ .tag,#tag2{top:7px;left:8px;font-size:12px;padding:4px 7px}.tag small{font-size:10px}#note{font-size:11px;padding:5px 8px;top:8px;right:7px;max-width:53%}#focus{bottom:5px;right:7px;font-size:10px}#tri{width:55px;height:55px;left:5px;bottom:4px}
+ #barrow{flex-wrap:wrap;gap:4px;justify-content:space-between;padding:8px 12px 0}#quantity,#max{font-size:12px}#legend{flex-basis:100%;order:3}#ticks{font-size:10px}
+ .opts{padding:8px;gap:6px}.opts button{min-height:31px;padding:6px 8px;font-size:12px}.opts .group{gap:4px}.timeline{gap:5px;padding:7px}.timeline strong{font-size:14px;min-width:56px}
+ .blurb{display:block;margin:13px 7px}#legendInfo{border-left:none;padding:0;margin-top:11px}h1{font-size:17px}p{font-size:13px}
+}
+@media(max-width:385px){.segment button{padding-inline:5px}#model{max-width:156px}#modes button{padding-inline:2px}.actions #test{max-width:145px}}
+@media(max-width:740px){.split:not(.vertical) #tag2{left:calc(50% + 5px)} .split:not(.vertical) .tag{font-size:11px}.split:not(.vertical) .tag small{font-size:9px}}
+</style></head>
+<body><main>
+<header><div class="brand"><span>CAE　/　PHASE 02</span><strong>3D 변위 비교</strong></div>
+<nav id="cases"><button data-k="01"><span>01</span>사이드 멤버</button><button data-k="02"><span>02</span>범퍼</button><button data-k="09"><span>09</span>휴대폰</button></nav></header>
+<div class="sheet">
+<div id="fallback" hidden><p>이 브라우저에서 3D 화면을 열 수 없어 대표 결과를 표시합니다. 내려받은 HTML을 최신 브라우저에서 열어 보세요.</p><img id="poster" alt="해석 결과 미리보기"></div>
+<div id="active">
+<div class="actions">
+<div class="group segment" id="layouts"><button data-a="A">A안</button><button data-a="B">B안</button></div>
+<div class="group segment" id="modes"><button data-mode="orig">선정 형상</button><button data-mode="fe">해석</button><button data-mode="pred">예측</button><button data-mode="err">오차</button><button data-mode="both">나란히</button></div>
+<div class="group"><label id="testLabel" hidden>시험안<select id="test" aria-label="휴대폰 시험안"><option value="18">간격 106 mm</option><option value="06">폭 4.6 mm</option><option value="02">두께 2.4 mm</option></select></label>
+<label id="modelLabel">모델<select id="model" aria-label="예측 모델"></select></label></div>
+</div>
+<div id="area"><canvas id="cv" aria-label="회전과 확대가 가능한 3차원 형상"></canvas>
+<canvas id="tri" width="164" height="164"></canvas><div class="tag" id="tag1"></div><div class="tag" id="tag2" hidden></div>
+<div id="focus">드래그 · 회전　 휠 / 두 손가락 · 확대　 클릭 · 값 확인</div>
+<div id="note" hidden></div><i class="point" id="dot" hidden></i><div id="message">3D 형상을 준비하고 있습니다.</div></div>
+<div id="barrow"><div id="quantity"></div><div id="legend"><div id="ramp"></div><div id="ticks"></div></div><div id="max"></div></div>
+<div class="opts"><div class="group" id="toggles">
+<button id="ctx">주변 부품</button><button id="skin"></button><button id="entire">해석 전체</button><button id="deform">변형 형상</button><button id="mesh">메시</button></div>
+<div class="group"><button id="detail">결과 확대</button><button id="home">시점 초기화</button></div></div>
+<div class="timeline" id="timeline"><span>시간</span><button id="prev" aria-label="이전 시각">−</button><input type="range" id="time" aria-label="충돌 시각" min="0" max="12" value="12"><button id="next" aria-label="다음 시각">＋</button><strong id="stamp">6.0 ms</strong></div>
+</div></div>
+<div class="blurb"><div><h1 id="title"></h1><p id="caption"></p></div><div id="legendInfo"><b id="what"></b><p id="why"></p></div></div>
+<details><summary>표시 기준과 조작 방법</summary>
+<p>‘선정 형상’은 예제 선정 당시의 대표 조립체입니다. 실제 시험안과 부품 배치 및 세부 치수가 다를 수 있습니다. 해석하지 않은 부품에는 결과를 입히지 않았습니다. 회색은 문맥을 보여 주는 부품이며 0은 파란색입니다. ‘나란히’는 같은 각도·축척·색 눈금을 사용합니다.</p>
+<p>01과 02는 9.25 m/s, 판 두께 배수 1.035인 독립 시험입니다. 01은 레일 내·외판, 02는 빔을 기준으로 비교합니다. 변위 크기는 세 성분의 벡터 길이이고, 오차는 두 변위 벡터 차이의 길이입니다. ‘해석 전체’는 충돌체를 제외한 해석 구조물 전체입니다. 6 ms는 초기 충돌 구간의 끝입니다.</p>
+<p>09는 후면 거치대에 총 4 N을 가한 정적 해석입니다. 뒤판 내면의 변위 629점을 같은 XY 위치의 외면으로 옮겨 표시했습니다. 색은 면외 변위의 절댓값 또는 면외 성분의 절대 오차입니다. ‘해석 전체’는 거치대와 이상화한 평판의 실제 C3D10 표면 결과이므로 내면 629점의 최댓값과 다릅니다. CAD 원본은 PinePhone입니다.</p>
+<p>드래그로 회전하고 휠 또는 두 손가락으로 확대합니다. 오른쪽 버튼 드래그, Shift와 드래그 또는 두 손가락을 함께 움직여 이동합니다. 탭하면 선택한 삼각형에서 가장 가까운 꼭짓점의 값을 읽습니다. ‘시점 초기화’는 선정 당시 각도로 돌아갑니다. 색 눈금은 현재 시각·결과에 맞추며 최댓값은 숨긴 부품을 포함한 해당 결과 영역 기준입니다.</p>
+<p>CCSA 2010 Toyota Yaris v2j · PINE64 PinePhone · OpenCourant · CalculiX · Three.js. 독립 시험 해석 및 예측 결과를 내장한 오프라인 파일입니다. 데이터를 외부에 전송하지 않습니다.</p></details>
+</main>
+<script>/*THREEJS*/</script><script>const dataset=/*DATA*/;const posters=/*POSTERS*/;</script>
+<script>/*APP*/</script></body></html>
