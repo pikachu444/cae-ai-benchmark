@@ -29,6 +29,7 @@ from revision36 import (
     validate,
 )
 from rollout37 import Revision, fresh, replacement
+from steady38 import steady
 
 from context import V, commit, now, rd, sha
 
@@ -160,6 +161,7 @@ class Equal(Revision):
         self.ledger.next_work = choose(ORDER)
         self.worker.ENTRY = r.sequence.ENTRY.replace("station29.py", "station38.py")
         assert "station38.py" in self.worker.ENTRY
+        steady(self.worker)
 
     def ready(self):
         self.safe()

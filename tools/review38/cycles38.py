@@ -4,8 +4,9 @@
     python cycles38.py --approved   run docs/PROTOCOL38.md
     python cycles38.py --parent     keep the unchanged jobs of the signed roster going
 
-`--parent` waits for the present dispatcher to finish. That dispatcher ends as soon as every model
-left is on hold, and its own restart would close the waiting jobs of the held models for good.
+`--parent` waits for the present dispatcher to finish and first collects a job it left under way.
+That dispatcher ends as soon as every model left is on hold, and its own restart would close the
+waiting jobs of the held models for good.
 """
 
 import sys
@@ -33,6 +34,7 @@ from policy38 import (
 from revision36 import BOOK, EXAMPLES, PLAN, ROOT, SUB, configure, validate
 from rollout37 import fresh, replacement
 from rollout38 import D, Equal, application
+from steady38 import steady
 
 from context import commit, dump, now, rd, sha
 
@@ -70,8 +72,10 @@ def check():
 def cycle():
     assert (compare.D / "closure.json").exists(), "review 37 still owns the notebook"
     r = configure()
+    steady(r.sequence)
     compare.guard()
     ledger, worker = geo.isolated(r)
+    steady(worker)
     ledger.next_work = choose(EXAMPLES)
     books = {m: Equal(m) for m in RATES}
     enabled, turn = [], 0
@@ -115,8 +119,13 @@ def parent():
     with mutex(LAST / "successor.lock", True):
         with mutex(O / "pc-single.lock", True), mutex(ROOT / "oracle.lock"):
             r = configure()
+            steady(r.sequence)
             lane = rd(BOOK)["continuous26"]
-            assert not lane["wave"] and not lane["failure"]["block"], "needs a look first"
+            assert not lane["failure"]["block"], "needs a look first"
+            if lane["wave"]:
+                # The last dispatcher died while this job ran. claim() hands the same job back,
+                # and monitor() follows a live run without a second start.
+                print(now(), "taking over", lane["wave"], flush=True)
             while True:
                 assert not (D / "STOP").exists()
                 with locked() as q:
