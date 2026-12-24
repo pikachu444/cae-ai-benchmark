@@ -1,0 +1,62 @@
+# FE reference data, study 1
+
+`study1/generators/` holds the deck generators that produced the solved study-1 batch (tag `archive/laptop-study`, unchanged). They rebuild every train, validation, test and contact-study design in `conf/index.csv` with its recorded parameters. The out-of-range designs are refused by the range check.
+
+Do not use the generators in the archived `crashbench` package for study 1. They differ from the solved batch:
+
+| Example | `crashbench` package | Solved batch |
+|---|---|---|
+| E09 | tray rim at -55 mm, 8 mm between floor and module | rim at -60 mm, 12 mm |
+| E02 | fixed 65.05 ms end time | end time grows with gauge and angle |
+
+## Maxima
+
+`study1/run_tmax.py` solves designs with OpenCourant and requests TMAX, the maximum over all solver cycles, so a reported maximum does not depend on the output step. The TMAX cards have to be in the engine file before the starter runs. Added later, the engine reports no error and writes zeros.
+
+`study1/tmax_reference.csv` lists the values for the 124 test designs. `study1/quantities.py` defines the compared maximum of each example once, for FE and for the models: largest displacement magnitude over a fixed node set.
+
+| Example | Node set |
+|---|---|
+| E01, E02, E05, E06 | struck edge |
+| E03 | mid-span section |
+| E04 | plate |
+| E07 | bumper |
+| E08 | inner panel |
+| E09 | both modules |
+| E10 | cross member (the dash panel stays below 0.3 mm in 6 of 7 test designs) |
+
+`tools/review36/fine36.py` scores the 0.5 ms output next to the frozen 2 ms score and compares the predicted maximum with the TMAX value.
+
+## Extra small-angle E02 designs
+
+Every model misses the two E02 validation designs near 2 degrees (52 to 174 % relative L2) and stays below 10 % on the other four. Only seven training designs lie below 4 degrees. `study1/extra_e02.py` draws 12 more training designs, `E02_0201` to `E02_0212`, spread evenly over 0 to 5 degrees without looking at validation or test designs. Solve them with TMAX:
+
+    python extra_e02.py > extra.csv
+    python run_tmax.py OUTPUT --index extra.csv --split train --jobs 4
+
+All 12 were solved with OpenCourant and pass the study-1 quality gate (`study1/extra_e02_results.csv`).
+
+They show why the range is hard. Between about 2 and 5 degrees the tube either crushes along its axis (struck edge moves less than 25 mm sideways) or tilts over (36 to 122 mm), and gauge decides which: at 3.7 degrees and 1.50 mm it crushes, at 3.9 degrees and 1.67 mm it tilts. The two failed validation designs lie at this change. `E02_0208` (2.92 degrees, 1.65 mm) happens to be close to validation design `E02_0074` (2.63 degrees, 1.61 mm), which has to be stated with any improvement on it.
+
+At 800 updates (seed 41) the additions do not help yet: validation error goes from 36.7 to 37.3 % with Transolver and from 41.6 to 40.4 % with MeshGraphNet. At that length the models also miss the crushing designs they are trained on, predicting 10 to 60 mm of sideways motion where FE has almost none, so the short test cannot separate missing data from unfinished training. A second test trains Transolver only on the designs below 8 degrees for 1,200 updates, where the training designs are fitted. Going from 13 to 25 designs moves `E02_0074` from 65 to 39 % and `E02_0039` from 131 to 120 % (one seed, old output scale).
+
+FE itself shows how sharp the change is. The closest first-batch training design differs from `E02_0039` by 52 %, and the closest added one still by 26 %. For the four validation designs that the models predict well, the closest training design differs by 4 to 5 %. The additions are therefore worth a full-length E02 comparison, and an error near 26 % at `E02_0039` would already match the nearest solved design.
+
+They are not part of the frozen v2 split. Results trained with them are reported next to the original ones, never in their place.
+
+## Known limits
+
+- E03 ends at 10.05 ms. In 53 of 142 designs (43 train, 6 validation, 4 test) the impactor is still moving, so the compared value is the maximum up to 10 ms, for FE and models alike. Solved to 30 ms, the four test designs peak higher:
+
+| Design | Up to 10 ms (mm) | Whole event (mm) | Peak time (ms) |
+|---|---:|---:|---:|
+| E03_0001 | 59.7 | 64.8 | 14.5 |
+| E03_0035 | 54.3 | 55.6 | 12.0 |
+| E03_0037 | 73.8 | 101.5 | 22.0 |
+| E03_0039 | 47.7 | 49.0 | 12.0 |
+
+- The models output every 0.5 ms. Even exact values at those times miss the TMAX value by up to 10.4 % in E09 (3.1 % on average) and at most 0.9 % elsewhere.
+- Folding is sensitive to rounding. The rerun and the original batch, on different machines, stop the impactor within 0.05 % in E02, E03, E04, E08 and E09, within 0.21 % in E05 and E07, but up to 1.1 % apart in E06, 2.5 % in E01 and 6.5 % in E10.
+- E02 has a clamped edge and no floor. In strongly crushed designs folds pass below the clamped plane.
+
+`study1/extra_e02_index.csv` lists the 12 designs with the columns of `conf/index.csv`. `tools/review38/pack38.py` merges them with the 40 existing training designs into a separate training pack.

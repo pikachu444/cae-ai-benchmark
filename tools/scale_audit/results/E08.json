@@ -1,0 +1,96 @@
+{
+ "ex": "E08",
+ "designs": 28,
+ "loss_body": 0.7492416501045227,
+ "loss_moving": 0.2507583498954773,
+ "loss_fixed": 0.026289181783795357,
+ "frames": [
+  16,
+  16
+ ],
+ "frames_scored": [
+  4,
+  4
+ ],
+ "pos_sd": [
+  72.82,
+  31.41,
+  16.56
+ ],
+ "u_rms_axis": [
+  0.496,
+  0.254,
+  11.995
+ ],
+ "direct_target_body": 0.41816990244914753,
+ "direct_target_all": 0.5679569237096004,
+ "metric_share_axis": [
+  0.0,
+  0.0,
+  1.0
+ ],
+ "loss_share_axis": [
+  0.0,
+  0.0,
+  1.0
+ ],
+ "direct_target_energy_impactor": 0.5938404558478432,
+ "lite_scale_mm": [
+  0.6793,
+  4.769
+ ],
+ "ar_unit_mm": 100.0,
+ "ar_noise_mm": 0.3,
+ "ar_output_sd_mm": [
+  0.289,
+  0.172,
+  6.195
+ ],
+ "ar_noise_over_output": [
+  1.143,
+  1.914,
+  0.053
+ ],
+ "ar_noise_loss_share": 0.624,
+ "ar_noise_over_velocity": [
+  1.42,
+  2.387,
+  0.041
+ ],
+ "ar_target_body": 1.0916239023208618,
+ "ar_loss_energy_impactor": 0.137,
+ "ar_velocity_max_z": 14.3,
+ "ar_contacts_end": 2164.0,
+ "ar_steps": 4,
+ "local_absmax": {
+  "gauge_mm": 1.55,
+  "barrier/100": 1.64,
+  "weld_n": 0.0,
+  "weld_dx": 0.0,
+  "weld_dy": 0.0,
+  "weld_dz": 0.0
+ },
+ "local_nan": false,
+ "lite_node_rms": [
+  0.823,
+  0.299,
+  0.091
+ ],
+ "x_absmax": 3.88,
+ "rest100_absmax": 1.4,
+ "edge_mm": 5.0,
+ "design_channels_varying": [
+  "velocity",
+  "friction",
+  "pole_x",
+  "panel_gap",
+  "gauge_mm_3"
+ ],
+ "design_params_varying": [
+  "beam_thickness",
+  "friction",
+  "panel_gap",
+  "pole_x",
+  "velocity"
+ ]
+}

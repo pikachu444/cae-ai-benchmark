@@ -1,0 +1,97 @@
+{
+ "ex": "E05",
+ "designs": 3,
+ "loss_body": 0.7442991733551025,
+ "loss_moving": 0.25570082664489746,
+ "loss_fixed": 0.01459410134702921,
+ "frames": [
+  40,
+  40
+ ],
+ "frames_scored": [
+  10,
+  10
+ ],
+ "pos_sd": [
+  23.66,
+  23.65,
+  50.26
+ ],
+ "u_rms_axis": [
+  2.054,
+  2.071,
+  25.393
+ ],
+ "direct_target_body": 0.300262549882668,
+ "direct_target_all": 0.4276366620782763,
+ "metric_share_axis": [
+  0.01,
+  0.01,
+  0.99
+ ],
+ "loss_share_axis": [
+  0.03,
+  0.03,
+  0.94
+ ],
+ "direct_target_energy_impactor": 0.6330558107927844,
+ "lite_scale_mm": [
+  0.8979,
+  14.265
+ ],
+ "ar_unit_mm": 80.0,
+ "ar_noise_mm": 0.24,
+ "ar_output_sd_mm": [
+  0.65,
+  0.654,
+  2.527
+ ],
+ "ar_noise_over_output": [
+  0.406,
+  0.404,
+  0.104
+ ],
+ "ar_noise_loss_share": 0.101,
+ "ar_noise_over_velocity": [
+  0.455,
+  0.451,
+  0.04
+ ],
+ "ar_target_body": 1.1217083930969238,
+ "ar_loss_energy_impactor": 0.083,
+ "ar_velocity_max_z": 17.3,
+ "ar_contacts_end": 764.0,
+ "ar_steps": 10,
+ "local_absmax": {
+  "gauge_mm": 1.91,
+  "barrier/100": 2.02,
+  "weld_n": 0.0,
+  "weld_dx": 0.0,
+  "weld_dy": 0.0,
+  "weld_dz": 0.0
+ },
+ "local_nan": false,
+ "lite_node_rms": [
+  0.188,
+  0.188,
+  0.589
+ ],
+ "x_absmax": 2.37,
+ "rest100_absmax": 2.02,
+ "edge_mm": 4.0,
+ "design_channels_varying": [
+  "friction",
+  "wall_friction",
+  "taper_ratio",
+  "groove_depth",
+  "groove_position",
+  "gauge_mm_1"
+ ],
+ "design_params_varying": [
+  "friction",
+  "groove_depth",
+  "groove_position",
+  "taper_ratio",
+  "thickness"
+ ]
+}
