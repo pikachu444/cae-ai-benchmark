@@ -1,0 +1,27 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r requirements-test.txt
+      # One process per folder: the review folders reuse module names.
+      - run: python -m pytest -q fe/study1
+      - run: python -m pytest -q fe/convert
+      - run: python -m pytest -q tools/review38
+      - run: python -m pytest -q tools/scale_audit
+      - run: python -m pytest -q src/test_budget7.py src/test_control7.py
