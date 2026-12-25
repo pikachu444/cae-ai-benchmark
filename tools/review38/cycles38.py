@@ -20,9 +20,11 @@ import lane36 as geo
 from guard34 import D as LAST
 from guard34 import mutex
 from lane25 import O, locked
+from phone38 import light
 from policy38 import (
     CLOSED,
     RATES,
+    WAITING,
     choose,
     dynamic,
     hold,
@@ -73,13 +75,23 @@ def check():
     print("GeoTransolver has work:", unfinished(sub))
 
 
+def drained(book):
+    """True when --parent has nothing left. GeoTransolver 09 is the last job of all (owner, 12-24)."""
+    return not book["continuous26"]["wave"] and not any(
+        j["owner"] == "pc"
+        and j["stage"] in (*WAITING, "measuring", "training")
+        and j["spec"]["model"] not in book["model_hold"]
+        for j in book["jobs"].values()
+    )
+
+
 def cycle():
     assert (compare.D / "closure.json").exists(), "review 37 still owns the notebook"
     r = configure()
     steady(r.sequence)
     compare.guard()
     ledger, worker = geo.isolated(r)
-    steady(worker)
+    light(steady(worker))
     ledger.next_work = choose(EXAMPLES)
     books = {m: Equal(m) for m in RATES}
     enabled, turn = [], 0
@@ -99,15 +111,20 @@ def cycle():
         with geo.own() as q:
             release(q, now())
         ready = [m for m in enabled if books[m].ready()]
-        if unfinished(rd(SUB)):
-            ready.append("geotransolver")
+        last = unfinished(rd(SUB))
+        if not ready and len(enabled) == len(books) and last and drained(rd(BOOK)):
+            ready = ["geotransolver"]
         if not ready:
-            if len(enabled) == len(books):
+            if len(enabled) == len(books) and not last:
                 break
             time.sleep(2)
             continue
-        chosen = ready[turn % len(ready)]
-        turn += 1
+        broken = [m for m in ready if m in books and rd(books[m].book)["continuous26"]["wave"]]
+        if broken:  # a run that was cut off is finished before a new one starts
+            chosen = broken[0]
+        else:
+            chosen = ready[turn % len(ready)]
+            turn += 1
         with contextmanager(geo.ahead)(r, compare.guard) as (owner, wave):
             if chosen == "geotransolver":
                 done = geo.one(ledger, worker, owner, wave)
@@ -123,7 +140,7 @@ def parent():
     with mutex(LAST / "successor.lock", True):
         with mutex(O / "pc-single.lock", True), mutex(ROOT / "oracle.lock"):
             r = configure()
-            steady(r.sequence)
+            light(steady(r.sequence))
             lane = rd(BOOK)["continuous26"]
             assert not lane["failure"]["block"], "needs a look first"
             if lane["wave"]:

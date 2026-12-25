@@ -129,6 +129,7 @@ def cycles(monkeypatch, tmp_path, sequence):
     book = dict(continuous26=lane, output38={})
     waves = [WAVE, None]
     r = Box(sequence=sequence, ledger=Box(claim=lambda: waves.pop(0)))
+    stub(monkeypatch, "laptop21", HOST="h", SSH=[])
     stub(monkeypatch, "compare37")
     stub(monkeypatch, "lane36")
     stub(monkeypatch, "guard34", D=tmp_path, mutex=nothing)
