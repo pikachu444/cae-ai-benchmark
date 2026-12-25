@@ -9,6 +9,8 @@ They run on the same notebook as the main training, with the same training code,
 | `e02extra/` | Do 12 more low-angle E02 designs help? | All seven models on 52 training designs instead of 40 |
 | `phone_resume/` | none | Start-permission service for the phone runs that wait in the Kaggle queue |
 
+Results: `RESULTS.md`.
+
 `chain.sh` runs the three tests one after the other and stops if one of them does not finish.
 
 In each test, `drive*.py` runs on the server and gives the notebook one run at a time. The other runner (`long39.py`, `thick40.py`, `extra02.py`) does the training on the notebook. `plan.json` fixes the runs and the file hashes. `phone_resume/` and the drivers need the modules of the earlier `tools/review*` folders.
