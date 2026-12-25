@@ -1,0 +1,96 @@
+{
+ "application": "7c141989018ee0e15bab68a004c00638c033370149169969a473eafe0716514f",
+ "runner": "bb6470f7213bce5e5078708e66779eab5b32cfef949731d6c9418894e01cfad4",
+ "jobs": {
+  "long39-lite-5M-E05-24k": {
+   "id": "long39-lite-5M-E05-24k",
+   "spec": {
+    "track": "p1_dynamic",
+    "ex": "E05",
+    "model": "lite-5M",
+    "id": "r16-p1_dynamic-lite-5M-E05-s41",
+    "role": "main",
+    "updates": 8000,
+    "batch": 1,
+    "seed": 41,
+    "rate": 0.0006
+   },
+   "updates": 24000
+  },
+  "long39-transolver-E05-24k": {
+   "id": "long39-transolver-E05-24k",
+   "spec": {
+    "track": "p1_dynamic",
+    "ex": "E05",
+    "model": "transolver",
+    "id": "eq38-r16-p1_dynamic-transolver-E05-s41",
+    "role": "main",
+    "updates": 8000,
+    "batch": 1,
+    "seed": 41,
+    "rate": 0.0001
+   },
+   "updates": 24000
+  },
+  "long39-transolver-E05-8k": {
+   "id": "long39-transolver-E05-8k",
+   "spec": {
+    "track": "p1_dynamic",
+    "ex": "E05",
+    "model": "transolver",
+    "id": "eq38-r16-p1_dynamic-transolver-E05-s41",
+    "role": "main",
+    "updates": 8000,
+    "batch": 1,
+    "seed": 41,
+    "rate": 0.0001
+   },
+   "updates": 8000
+  },
+  "long39-lite-5M-E01-24k": {
+   "id": "long39-lite-5M-E01-24k",
+   "spec": {
+    "track": "p1_dynamic",
+    "ex": "E01",
+    "model": "lite-5M",
+    "id": "r16-p1_dynamic-lite-5M-E01-s41",
+    "role": "main",
+    "updates": 8000,
+    "batch": 1,
+    "seed": 41,
+    "rate": 0.0006
+   },
+   "updates": 24000
+  },
+  "long39-transolver-E01-24k": {
+   "id": "long39-transolver-E01-24k",
+   "spec": {
+    "track": "p1_dynamic",
+    "ex": "E01",
+    "model": "transolver",
+    "id": "eq38-z29-r16-p1_dynamic-transolver-E01-s41",
+    "role": "main",
+    "updates": 8000,
+    "batch": 1,
+    "seed": 41,
+    "rate": 0.0001
+   },
+   "updates": 24000
+  },
+  "long39-transolver-E01-8k": {
+   "id": "long39-transolver-E01-8k",
+   "spec": {
+    "track": "p1_dynamic",
+    "ex": "E01",
+    "model": "transolver",
+    "id": "eq38-z29-r16-p1_dynamic-transolver-E01-s41",
+    "role": "main",
+    "updates": 8000,
+    "batch": 1,
+    "seed": 41,
+    "rate": 0.0001
+   },
+   "updates": 8000
+  }
+ }
+}

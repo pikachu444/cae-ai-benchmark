@@ -11,7 +11,8 @@ Comparison of learned surrogates for structural crash and static analysis on our
 | `src/`, `conf/`, `docs/` | Study 1, version 2: audited model setups, training protocol, evaluation, fidelity audit |
 | `study2/` | Study 2: shape-varying examples, geometry and FE generation |
 | `fe/` | Study 1 deck generators, output conversion and quality gate, maxima over all solver cycles |
-| `tools/reviewNN/` | Code of each numbered review round. `review38` runs the current training queue; the higher number is the newer one |
+| `tools/reviewNN/` | Code of each numbered review round. `review38` ran the main training queue on the notebook; the higher number is the newer one |
+| `tools/followup/` | Tests after the main training: number of updates, extra E05 and E02 designs |
 | `tools/scale_audit/` | Check of input and target scales over all examples and models |
 | `tools/export/` | Export of the training ledger to the published result file |
 
