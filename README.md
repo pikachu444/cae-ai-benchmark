@@ -14,7 +14,7 @@ Comparison of learned surrogates for structural crash and static analysis on our
 | `tools/reviewNN/` | Code of each numbered review round. `review38` ran the main training queue on the notebook; the higher number is the newer one |
 | `tools/followup/` | Tests after the main training: number of updates, extra E05 and E02 designs |
 | `tools/scale_audit/` | Check of input and target scales over all examples and models |
-| `tools/export/` | Export of the training ledger to the published result file |
+| `tools/export/` | Exports of the training ledger and of the verified 24,000-update runs to the published result files |
 
 `main` holds the latest reviewed code. Work in progress is on short-lived branches that are merged through a pull request and then deleted.
 
