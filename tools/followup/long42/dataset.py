@@ -51,7 +51,7 @@ def verify(j,cloud=None):
     d=folder(j)
     if cloud is None and (d/'kaggle'/'result.json').is_file():cloud=cloud_receipt(j)
     if cloud is not None:
-        assert j['id'] not in old and j['model'] in ['lite-5M','lite-29M']
+        assert j['id'] not in old
         slug=cloud['slug']
         assert (d/'STOP').read_text().strip()=='Kaggle '+slug and not (d/'run.json').exists()
         assert not (d/'result.json').exists()

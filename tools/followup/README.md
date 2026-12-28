@@ -8,6 +8,7 @@ They run on the same notebook as the main training, with the same training code,
 | `e05extra/` | Are E05 errors large because thick tubes are rare in the training data? | lite-5M with 24 new thick designs: 104 designs (24 thin ones left out) and 128 designs (all kept) |
 | `e02extra/` | Do 12 more low-angle E02 designs help? | All seven models on 52 training designs instead of 40 |
 | `long42/` | How do all 102 combinations compare after 24,000 updates? | 102 runs, in progress |
+| `long42x/` | Can the PhysicsNeMo models also train on Kaggle? | Private Kaggle batches for `long42/` |
 | `phone_resume/` | none | Start-permission service for the phone runs that wait in the Kaggle queue |
 
 Results: `RESULTS.md`.
