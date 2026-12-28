@@ -7,6 +7,7 @@ They run on the same notebook as the main training, with the same training code,
 | `long39/` | Are 8,000 updates enough? | Crashtral lite-5M and Transolver on E05 and E01 with 24,000 updates, and Transolver again with 8,000 |
 | `e05extra/` | Are E05 errors large because thick tubes are rare in the training data? | lite-5M with 24 new thick designs: 104 designs (24 thin ones left out) and 128 designs (all kept) |
 | `e02extra/` | Do 12 more low-angle E02 designs help? | All seven models on 52 training designs instead of 40 |
+| `long42/` | How do all 102 combinations compare after 24,000 updates? | 102 runs, in progress |
 | `phone_resume/` | none | Start-permission service for the phone runs that wait in the Kaggle queue |
 
 Results: `RESULTS.md`.
