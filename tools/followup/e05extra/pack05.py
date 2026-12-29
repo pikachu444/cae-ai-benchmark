@@ -16,6 +16,8 @@ import torch
 from context import dump, rows, sha
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2] / "fe"))
+from gate import require
 
 
 def merge(which, raw, extra, results, folder):
@@ -36,6 +38,7 @@ def merge(which, raw, extra, results, folder):
             out.append(dict(r, path=str(store)))
     got = [r["run_id"] for r in out if r["split"] == "train"]
     assert sorted(got) == sorted(wanted) and len(out) == len(wanted) + 13
+    require([r["run_id"] for r in out])
     names = list(dict.fromkeys(k for r in out for k in r))
     folder.mkdir(parents=True)
     with (folder / "index.csv").open("w", newline="") as f:

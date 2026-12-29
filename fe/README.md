@@ -15,6 +15,25 @@ Do not use the generators in the archived `crashbench` package for study 1. They
 
     PYTHONPATH=fe/study1 python fe/convert/to_zarr.py RUN_DIRECTORY NEW_STORE.zarr
 
+## Quality check before use
+
+`gate.py` is the one check that every analysis has to pass before it is used for training or scoring. A missing value counts as a failure.
+
+| Analysis | Limits |
+|---|---|
+| Crash (OpenCourant) | normal termination, no negative volume, energy error below 5 % over the whole run, hourglass energy below 10 % globally and per part, time step drop below 10 |
+| Static (CalculiX) | solver finished without errors, applied force equal to the nominal force, SICN of every element at least 0.03. If an element outside the scored part is below 0.03, the design is solved again without it and the scored part may change by at most 0.1 % |
+
+`conf/quality.csv` holds the result for every analysis of both studies, the test designs included, with the measured values and, where a file was kept, its SHA-256. The three rejected crash runs are listed as failed. `to_zarr.py` (command line), `run_tmax.py` and the scripts that solve or pack extra designs stop when the check fails or a record is missing. The tests on every push stop when a design in the study tables has no passed record. New scripts call the same functions:
+
+    from gate import crash, static, require
+    crash(run_directory)                  # after solving
+    require(run_ids)                      # before packing training data or scoring
+
+The older packing scripts in `src/` are not changed while the training queue checks their file hashes. For them the check of the study tables applies.
+
+    python fe/gate.py index conf/index.csv study2/conf/split.csv
+
 ## Maxima
 
 `study1/run_tmax.py` solves designs with OpenCourant and requests TMAX, the maximum over all solver cycles, so a reported maximum does not depend on the output step. The TMAX cards have to be in the engine file before the starter runs. Added later, the engine reports no error and writes zeros.
