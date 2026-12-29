@@ -5,6 +5,8 @@ the request into the restart file. Added afterwards the engine still accepts the
 error and writes zeros. The starter also overwrites the engine file, hence starter, cards,
 starter, cards, engine.
 
+Every run has to pass the quality check in fe/gate.py before its maxima are written.
+
     OPENCOURANT=/path/to/OpenCourant python run_tmax.py OUTPUT --split test --jobs 4
 """
 
@@ -16,12 +18,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from functools import partial
 from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import gate
 from h3d import nodal_vectors
 from quantities import maximum, node_set
 
@@ -90,7 +95,7 @@ def solver(folder, tool, name):
         RAD_CFG_PATH=str(root / "hm_cfg_files"),
         RAD_H3D_PATH=str(lib / "h3d/lib/linux64"),
         LD_LIBRARY_PATH=f"{lib / 'hm_reader/linux64'}:{lib / 'h3d/lib/linux64'}",
-        OMP_NUM_THREADS="1",
+        OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "1"),
         KMP_STACKSIZE="400m",
     )
     extra = ["-np", "1", "-nt", "1"] if tool == "starter" else []
@@ -133,7 +138,7 @@ def rest_mesh(deck):
     return nodes[:, 1:], shells[:, 2:] - 1, shells[:, 1]
 
 
-def run(row, output):
+def run(row, output, fields=None):
     rid, ex = row["run_id"], row["run_id"][:3]
     target = output / (rid + ".json")
     if target.exists():
@@ -152,6 +157,10 @@ def run(row, output):
     log = (folder / "engine.log").read_text(errors="replace")
     if "NORMAL TERMINATION" not in log or "NON-AVAILABLE" in log:
         raise RuntimeError(f"{rid}: engine")
+    with (folder / "history.log").open("w") as stream:
+        tool = Path(os.environ["OPENCOURANT"]) / "exec/th_to_csv_linux64_gf"
+        subprocess.run([str(tool), rid + "T01"], cwd=folder, stdout=stream, stderr=stream, check=True)
+    quality = gate.crash(folder, meta)
 
     frames = [frame(p) for p in sorted(folder.glob(rid + "A[0-9]*")) if not p.suffix]
     order = np.argsort(frames[0][2])
@@ -177,7 +186,15 @@ def run(row, output):
         maximum_tmax_mm=maximum(tmax[own], chosen),
         maximum_05ms_mm=maximum(history[:, own], chosen),
         maximum_2ms_mm=maximum(history[grid][:, own], chosen),
+        quality=quality,
     )
+    if fields:
+        fields.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            fields / (rid + ".npz"),
+            time=np.array([t for t, _, _ in frames]),
+            displacement=history[:, own].astype(np.float32),
+        )
     target.write_text(json.dumps(result, indent=1))
     shutil.rmtree(folder)
 
@@ -191,11 +208,12 @@ def main():
     parser.add_argument("--split", default="test")
     parser.add_argument("--only", nargs="*", help="run IDs")
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--fields", type=Path, help="also keep the 0.5 ms displacements in this folder")
     args = parser.parse_args()
     todo = [r for r in rows(args.split, args.index) if not args.only or r["run_id"] in args.only]
     args.output.mkdir(parents=True, exist_ok=True)
     with Pool(args.jobs) as pool:
-        for _ in pool.imap_unordered(partial(run, output=args.output.resolve()), todo):
+        for _ in pool.imap_unordered(partial(run, output=args.output.resolve(), fields=args.fields), todo):
             pass
 
 

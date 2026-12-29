@@ -18,7 +18,7 @@ import run_tmax as T
 from h3d import nodal_vectors
 from quantities import maximum, node_set
 from history import export_history
-from qc import evaluate
+from gate import crash
 from to_zarr import convert, verify
 
 TOOLS = Path(os.environ["OPENCOURANT"]) / "exec"
@@ -58,9 +58,7 @@ def solve(row):
                   version=re.search(r"CommitID: (\w+)", (folder / f"{rid}_0000.out").read_text(errors="replace"))[1][:12], host=os.uname().machine, vtk_files=len(raw))
     (folder / "timing.json").write_text(json.dumps(timing))
     export_history(folder / (rid + ".k"), meta)
-    q = evaluate(folder)
-    if not q["passed"]:
-        raise ValueError(q["reason"])
+    q = crash(folder)  # raises when the analysis fails the quality check
 
     frames = [T.frame(p) for p in raw]
     order = np.argsort(frames[0][2])

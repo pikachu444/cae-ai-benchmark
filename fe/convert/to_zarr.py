@@ -20,6 +20,7 @@ with force in kN, velocity in m/s and energy in J.
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -322,6 +323,10 @@ if __name__ == "__main__":
     parser.add_argument("zarr_path", type=Path)
     parser.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from gate import crash
+
+    crash(args.run_dir)  # stops here when the analysis fails the quality check
     if not args.verify_only:
         convert(args.run_dir, args.zarr_path)
     print(json.dumps(verify(args.run_dir, args.zarr_path)))

@@ -16,6 +16,9 @@ import torch
 
 from context import V, dump, rows, sha
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "fe"))
+from gate import require
+
 EXTRA_INDEX = V / "fe/study1/extra_e02_index.csv"
 
 
@@ -27,6 +30,7 @@ def merge(raw, extra, folder):
         raise ValueError("run IDs overlap")
     if any(r["split"] != "train" for r in new):
         raise ValueError("extra designs are for training only")
+    require([r["run_id"] for r in old + new if r["split"] in ("train", "val")])
     result = []
     for r, root in [(r, raw) for r in old] + [(r, extra) for r in new]:
         place = r.get("path") or f"{r['example']}/{r['run_id']}.zarr"
