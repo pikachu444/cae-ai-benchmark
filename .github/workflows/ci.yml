@@ -24,6 +24,8 @@ jobs:
         run: python fe/gate.py index conf/index.csv fe/study1/extra_e02_index.csv tools/followup/e05extra/extra_e05_index.csv study2/conf/split.csv
       - name: Every stress solve of study 2 has a passed FE quality record
         run: python fe/gate.py index --purpose stress study2/stress/quality.csv
+      - name: Quality record of every maximum
+        run: python fe/gate.py index --purpose maximum fe/study1/tmax_reference.csv
       - run: python -m pytest -q fe/test_gate.py
       - run: python -m pytest -q fe/study1
       - run: python -m pytest -q fe/convert

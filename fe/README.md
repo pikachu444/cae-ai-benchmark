@@ -50,6 +50,22 @@ The older packing scripts in `src/` are not changed while the training queue che
 | E09 | both modules |
 | E10 | cross member (the dash panel stays below 0.3 mm in 6 of 7 test designs) |
 
+The 124 designs were solved a second time with one thread and the quality check. All passed, and the maxima agree with the table within 0.005 %. The records are in `conf/quality.csv` under the purpose `maximum`:
+
+    python fe/gate.py index --purpose maximum fe/study1/tmax_reference.csv
+
+E10 depends on the number of solver threads, because contact and buckling amplify rounding differences. Table: change of the displacement maximum over the 0.5 ms output, and in brackets the root-mean-square change of the cross-member displacement over all times.
+
+| Design | 1 thread against the data solve | 4 threads against 1 thread |
+|---|---|---|
+| E10_0069 | 16.9 % (20.2 %) | 24.9 % (29.4 %) |
+| E10_0060 | 1.8 % (6.6 %) | 1.3 % (3.6 %) |
+| E10_0063 | 1.7 % (5.3 %) | 0.9 % (4.1 %) |
+| E10_0029 | 0.1 % (11.6 %) | 0.1 % (9.7 %) |
+| E10_0019, E10_0025, E10_0065 | at most 0.9 % (1.5 %) | at most 0.2 % (1.3 %) |
+
+E10_0069 has no single correct maximum: runs with the same input differ by about a quarter. Report the E10 maximum with and without it. In E01 to E09 the maximum changes by at most 0.5 %.
+
 `tools/review36/fine36.py` scores the 0.5 ms output next to the frozen 2 ms score and compares the predicted maximum with the TMAX value.
 
 ## Extra small-angle E02 designs
