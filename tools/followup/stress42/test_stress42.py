@@ -116,6 +116,34 @@ def test_two_heads_of_equal_width_are_refused():
         s.widen(t, "joint")
 
 
+def test_larger_eps_scale_limits_the_growth_of_an_error():
+    truth = torch.tensor([[0.2, 0.3]])
+    growth = []
+    for scale in (0.001, 0.05):
+        z = torch.asinh(torch.tensor([0.0, 0.01, 0.1, 0.4]) / scale)
+        norm = SimpleNamespace(vm=NORM.vm, eps=torch.stack([z.mean(), z.std()]), config=dict(eps_scale=scale))
+        value = s.normalize(truth, norm)
+        value[0, 1] += 1  # one standard deviation too high
+        growth.append(float(s.invert(value, norm)[0, 1]) / 0.3)
+    assert growth[0] > 8 and growth[1] < 4 and growth[1] < growth[0] / 2
+
+
+def test_statistics_come_from_training_designs_only():
+    data = {k: dict(case(3), id=k) for k in ("a", "b", "v")}
+    data["v"]["targets"] = {k: v + 100 for k, v in data["v"]["targets"].items()}
+    t = SimpleNamespace(meta=dict(train=["a", "b"], val=["v"]), lengths=dict.fromkeys("abv", 2),
+                        norm=SimpleNamespace(vm=NORM.vm, eps=NORM.eps, config=dict(NORM.config)))
+    old, s.checked_case = s.checked_case, lambda t, rid, split: data[rid]
+    try:
+        out = s.fit_fields(t, 0.05)
+    finally:
+        s.checked_case = old
+    seen = torch.cat([data[k]["targets"]["plastic_strain"][1:, 0] for k in "ab"])
+    z = torch.asinh(seen / 0.05)
+    assert out["top"][1] == pytest.approx(float(seen.max()))
+    assert t.norm.eps.tolist() == pytest.approx([float(z.mean()), float(z.std(correction=0))], abs=1e-5)
+
+
 def test_field_scores():
     score = s.Scores()
     score.add(torch.tensor([1.0, 2.0]), torch.tensor([1.0, 4.0]))

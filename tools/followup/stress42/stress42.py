@@ -73,6 +73,30 @@ def invert(values, norm):
                         norm.config["eps_scale"] * torch.sinh(eps * norm.eps[1] + norm.eps[0])), -1)
 
 
+def fit_fields(t, eps_scale=None):
+    """Largest values and, for another eps_scale, new plastic-strain statistics. Training designs only."""
+    scale = t.norm.config["eps_scale"] if eps_scale is None else eps_scale
+    if not scale > 0:
+        raise ValueError("positive eps_scale required")
+    top, count, total, square = torch.zeros(2), 0, 0.0, 0.0
+    for rid in t.meta["train"]:
+        a = checked_case(t, rid, "train")
+        for tick in range(1, t.lengths[rid] + 1):
+            valid, truth = observed(a, tick, t.norm)
+            if not len(truth):
+                continue
+            top = torch.maximum(top, truth.max(0).values.cpu())
+            z = torch.asinh(truth[:, 1].double() / scale)
+            count, total, square = count + len(z), total + float(z.sum()), square + float(z.square().sum())
+    t.bound = top.to(t.norm.vm.device)
+    if scale != t.norm.config["eps_scale"]:
+        mean = total / count
+        std = max(square / count - mean**2, 1e-16) ** 0.5
+        t.norm.eps = torch.tensor([mean, std], device=t.norm.eps.device, dtype=t.norm.eps.dtype)
+        t.norm.config = dict(t.norm.config, eps_scale=scale)
+    return dict(eps_scale=scale, eps=t.norm.eps.tolist(), top=top.tolist())
+
+
 def observed(a, tick, norm):
     y = a["targets"]
     active = y.get("active")
@@ -400,7 +424,8 @@ def score_case(t, rid, displacement_only=False):
     truth = a["targets"]["displacement"].to(t.device)
     mask = a["ar"]["body"].to(t.device)
     energy = sse = components = steps = 0
-    scores = [Scores(), Scores()]
+    scores = [Scores() for _ in range(4)]
+    bound = getattr(t, "bound", None)
     for tick, disp, fields in predictions(t, a):
         # Sum metric15 components, not step percentages. Zero-reference steps still count.
         ref = truth[tick:tick+1]
@@ -420,12 +445,17 @@ def score_case(t, rid, displacement_only=False):
         estimate = invert(normalized, t.norm)
         for k, factor in enumerate((1000., 100.)):
             scores[k].add(estimate[:, k].double() * factor, target[:, k].double() * factor)
+            if bound is not None:  # never outside 0 ... largest value of the training designs
+                inside = estimate[:, k].clamp(min=0).minimum(bound[k])
+                scores[k + 2].add(inside.double() * factor, target[:, k].double() * factor)
     if not (energy > 0 and math.isfinite(sse + energy)):
         raise FloatingPointError("undefined or nonfinite displacement metric")
     result = dict(id=rid, steps=steps, relative_pct=100 * math.sqrt(sse / energy),
                   rmse_mm=math.sqrt(sse / components))
     if not displacement_only:
         result.update(von_mises_MPa=scores[0].result(), plastic_strain_pct=scores[1].result())
+        if bound is not None:
+            result.update(von_mises_MPa_bounded=scores[2].result(), plastic_strain_pct_bounded=scores[3].result())
     return result
 
 
@@ -444,7 +474,9 @@ def summary(cases):
     mean = lambda f: sum(map(f, cases)) / len(cases)  # noqa: E731
     out = dict(displacement_pct=mean(lambda r: r["relative_pct"]),
                displacement_mm=mean(lambda r: r["rmse_mm"]))
-    for key in ("von_mises_MPa", "plastic_strain_pct"):
+    for key in ("von_mises_MPa", "plastic_strain_pct", "von_mises_MPa_bounded", "plastic_strain_pct_bounded"):
+        if key.endswith("bounded") and key not in cases[0]:
+            continue
         if any(r.get(key) is None or r[key]["relative_l2_pct"] is None for r in cases):
             out[key] = None  # not defined, for example no plastic strain in a design
             continue

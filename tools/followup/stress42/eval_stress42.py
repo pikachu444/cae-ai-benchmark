@@ -30,8 +30,11 @@ def main(argv=None):
     if spec["model"] not in s.LITE and "run" not in cp:
         raise SystemExit("this model was trained on displacement only")
     t = s.build(app, spec, a.cases, a.device)
-    if not t.lite:
+    if t.lite:
+        s.fit_fields(t)  # only for the additional bounded scores
+    else:
         run = cp["run"]
+        s.fit_fields(t, run["eps_scale"])
         s.setup_run(t, run["mode"], run["updates"], run["rate"], run["head"])
     t.model.load_state_dict(cp["state"], strict=True)
     cases = s.evaluate(t)

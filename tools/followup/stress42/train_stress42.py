@@ -38,6 +38,7 @@ def options(argv=None):
     p.add_argument("--rate", type=float, help="learning rate, default the one of the displacement run")
     p.add_argument("--vm-weight", type=float, default=s.DEFAULTS[0])
     p.add_argument("--plastic-weight", type=float, default=s.DEFAULTS[1])
+    p.add_argument("--eps-scale", type=float, help="asinh scale of plastic strain, default 0.001 as in Crashtral")
     p.add_argument("--head", help="name of the last layer when it is not unique")
     p.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     p.add_argument("--out", type=Path, required=True)
@@ -62,8 +63,10 @@ def main(argv=None, stop_after=None):
     start = s.read_checkpoint(a.checkpoint) if a.checkpoint else None
     run = dict(spec=spec, mode=a.mode, updates=a.updates, rate=a.rate, weights=[a.vm_weight, a.plastic_weight],
                application=app_sha, start=digest(a.checkpoint) if a.checkpoint else None,
-               check_every=a.check_every, head=a.head)
+               check_every=a.check_every, head=a.head, eps_scale=a.eps_scale)
     t = s.build(app, spec, a.cases, a.device)
+    fields = s.fit_fields(t, a.eps_scale)
+    print("fields", json.dumps(fields), flush=True)
     before = {}
     if start is not None:
         s.compatible(start, spec)
@@ -118,7 +121,7 @@ def main(argv=None, stop_after=None):
     temp = a.out / "checkpoint.tmp"
     torch.save(dict(spec=spec, run=run, updates=step, state=t.model.state_dict()), temp)
     temp.replace(a.out / "checkpoint.pt")
-    result = dict(run=run, updates=step, before=before, before_mean=s_mean(before), after=s.summary(cases),
+    result = dict(run=run, fields=fields, updates=step, before=before, before_mean=s_mean(before), after=s.summary(cases),
                   validation=cases, trace=trace, seconds=spent,
                   peak_mib=torch.cuda.max_memory_allocated() / 2**20 if cuda else None,
                   checkpoint=digest(a.out / "checkpoint.pt"))
