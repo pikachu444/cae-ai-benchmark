@@ -23,6 +23,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
+from scipy.signal import medfilt
 
 from h3d import H3D
 
@@ -116,8 +117,13 @@ def quality(folder, key, meta, h):
     force = h["az"] * mass
     peak = int(force.argmax())
     width = (step[:-1] + step[1:]) / 2
-    # The Linux build writes the interface force itself, the Windows build its impulse.
-    contact = -(h["fn"] + h["ft"])
+    # The Linux build writes the interface force itself, the Windows build of the first solves its
+    # impulse. For one to three cycles after a sudden change of the time step the written force is
+    # a few per cent off while the acceleration stays smooth, so single cycles are filtered out
+    # before the peaks are compared. The impulse must agree as well.
+    written = -(h["fn"] + h["ft"])
+    contact = medfilt(written, 7)
+    impulse = float((written[1:] * width).sum() / (mass * (v[-1] - v[0])))
     momentum = mass * np.diff(v)[1:] / width[:-1]
     touched = t[np.abs(force) > 1e-6]
     quiet = float(t[-1] - touched[-1]) if len(touched) else 0.0
@@ -143,6 +149,8 @@ def quality(folder, key, meta, h):
         peak_kN=float(force[peak]),
         peak_ms=float(t[peak]),
         contact_kN=float(contact.max()),
+        contact_written_kN=float(written.max()),
+        contact_impulse_ratio=impulse,
         momentum_kN=float(momentum.max()),
     )
     checks = dict(
@@ -155,6 +163,7 @@ def quality(folder, key, meta, h):
         mass=report["added_kg"] < 1e-6,
         separated=quiet >= 1 and v[-1] > 0 and peak < len(t) - 1,
         force=max(abs(contact.max() / force[peak] - 1), abs(momentum.max() / force[peak] - 1)) < 0.05,
+        impulse=abs(impulse - 1) < 0.01,
     )
     report["failed"] = [k for k, ok in checks.items() if not ok]
     return report
