@@ -49,6 +49,8 @@ below 10 %, time-step drop below 10, no added mass, and the impactor separated f
 
 `quality.csv` lists all 120 designs (64 training, 16 validation, 40 test) with the SHA-256 of the deck
 and of the result file. Responses of the test designs are left out.
+The same checks are in
+`conf/quality.csv` under the purpose `stress`; the records of the first solves keep the purpose `data`.
 
 | | 01 side member | 02 bumper |
 |---|---|---|
