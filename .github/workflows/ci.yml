@@ -22,6 +22,7 @@ jobs:
       # One process per folder: the review folders reuse module names.
       - run: python -m pytest -q fe/study1
       - run: python -m pytest -q fe/convert
+      - run: python -m pytest -q study2/stress
       - run: python -m pytest -q tools/review38
       - run: python -m pytest -q tools/scale_audit
       - run: python -m pytest -q src/test_budget7.py src/test_control7.py
