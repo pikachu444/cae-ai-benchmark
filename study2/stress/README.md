@@ -44,3 +44,24 @@ python compare.py OUTPUT REFERENCE table.csv   # quality checks and displacement
 The decks come from `src/geometry.py` and `src/drive_specs.py`. The quality rules are those of
 `src/pc_val10.py`: normal termination, no negative volume, energy error below 5 %, hourglass energy
 below 10 %, time-step drop below 10, no added mass, and the impactor separated for at least 1 ms.
+
+## Result of 29 December 2026
+
+`quality.csv` lists all 120 designs (64 training, 16 validation, 40 test) with the SHA-256 of the deck
+and of the result file. Responses of the test designs are left out.
+
+| | 01 side member | 02 bumper |
+|---|---|---|
+| Designs that passed every check | 60 of 60 | 60 of 60 |
+| Largest energy error | 1.1 % | 1.4 % |
+| Largest hourglass energy (all, sum over parts) | 0, 0.05 % | 0, 0.10 % |
+| Largest time-step drop | 1.51 | 1.04 |
+| Displacement against the first solve, largest relative L2 difference | 1.04 % | 0.20 % |
+| Same, largest distance of one node | 1.85 mm | 0.42 mm |
+| Mean solve time, four at a time on four cores | 6.4 min | 8.0 min |
+
+The displacement difference comes from the machine (Windows, two threads against Linux, one thread):
+on one machine the original and the new engine file agree within 0.006 mm in the two pilot designs.
+
+The deck material has no fracture and its flow curve is tabulated up to a plastic strain of 0.6.
+Peak plastic strain reaches 1.0 in example 01, so the highest stresses lie on the extrapolated part.

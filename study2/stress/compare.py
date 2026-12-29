@@ -14,8 +14,8 @@ from pathlib import Path
 import numpy as np
 
 FIELDS = (
-    "key case split failed t_ms energy hourglass part_hourglass step_drop negative_volume peak_kN "
-    "displacement_tmax_mm von_mises_tmax_GPa von_mises_membrane_tmax_GPa plastic_strain_tmax solve_s"
+    "key case split failed normal_termination t_ms energy hourglass part_hourglass step_drop negative_volume peak_kN "
+    "displacement_tmax_mm von_mises_tmax_GPa von_mises_membrane_tmax_GPa plastic_strain_tmax solve_s deck result"
 ).split()
 # Test designs stay sealed: their responses are left out of the table.
 RESPONSES = {k for k in FIELDS if k.endswith(("_kN", "_mm", "_GPa"))} | {"plastic_strain_tmax"}
