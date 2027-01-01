@@ -41,6 +41,10 @@ python solve.py DECKS OUTPUT --jobs 4          # resumes where it stopped
 python compare.py OUTPUT REFERENCE table.csv   # quality checks and displacement against the first solves
 ```
 
+`reduce.py RESULTS BUNDLE.tar` writes the 80 training and validation designs in the definition of
+study 1: stress is the larger value of the two outermost integration points, plastic strain is the
+middle point. It refuses files that differ from `quality.csv` and never reads a test design.
+
 The decks come from `src/geometry.py` and `src/drive_specs.py`. The quality rules are those of
 `src/pc_val10.py`: normal termination, no negative volume, energy error below 5 %, hourglass energy
 below 10 %, time-step drop below 10, no added mass, and the impactor separated for at least 1 ms.
