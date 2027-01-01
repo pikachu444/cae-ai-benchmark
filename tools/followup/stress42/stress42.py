@@ -29,19 +29,23 @@ CASES = HERE / "cases"
 
 
 def study(ex):
-    if not re.fullmatch(r"E(?:0[1-9]|10)", ex):
-        raise ValueError("Study 1 E01–E10 shell data required. Study 2 has displacement only.")
+    """Track of a shell example: study 1 E01–E10, study 2 01 and 02."""
+    if re.fullmatch(r"E(?:0[1-9]|10)", ex):
+        return "p1_dynamic"
+    if ex in ("01", "02"):
+        return "p2_collision"
+    raise ValueError("shell example E01–E10, 01 or 02 required")
 
 
 def metadata(root, ex):
-    study(ex)
+    name = ex + r"_\d+" if study(ex) == "p1_dynamic" else "G" + ex + r"[a-f0-9]{7}"
     meta = torch.load(root / (ex + ".pt"), map_location="cpu", weights_only=True)
-    if not {"vm", "eps"} <= meta["norm"].keys():
-        raise ValueError("Study 2 / displacement-only data has no shell statistics")
+    if any(len(meta["norm"].get(k, ())) != 2 for k in ("vm", "eps")):
+        raise ValueError("displacement-only data, add the fields with pack_stress42.py")
     train, val = meta["train"], meta["val"]
     if not train or not val or set(train) & set(val):
         raise ValueError("invalid train/val split")
-    if any(not re.fullmatch(ex + r"_\d+", rid) for rid in train + val):
+    if any(not re.fullmatch(name, rid) for rid in train + val):
         raise ValueError("unexpected design identifier")
     return meta
 
@@ -53,7 +57,7 @@ def checked_case(t, rid, split):
     length = t.lengths[rid]
     shape = (length + 1, len(a["mesh"].shells))
     if any(k not in a["targets"] for k in FIELDS):
-        raise ValueError("Study 2 / displacement-only data has no shell targets")
+        raise ValueError("displacement-only data has no shell targets")
     if (len(a["time"]) != length + 1 or len(a["targets"]["displacement"]) != length + 1
             or any(a["targets"][k].shape != shape for k in FIELDS)):
         raise ValueError("case length or element count mismatch")
@@ -215,9 +219,8 @@ def build(app, spec, root=CASES, device="cpu"):
     from adapt19 import TimedShell
 
     ex, name = spec["ex"], spec["model"]
-    study(ex)
-    if spec["track"] != "p1_dynamic" or name not in MODELS + LITE:
-        raise ValueError("Study 1 shell model required. Study 2 has displacement only.")
+    if spec["track"] != study(ex) or name not in MODELS + LITE:
+        raise ValueError("shell model required")
     meta = app["examples"][ex]
     data = metadata(root, ex)
     if any(data[k] != meta[k] for k in ("train", "val")):
@@ -228,7 +231,8 @@ def build(app, spec, root=CASES, device="cpu"):
             lazy20.setup()
             lazy20.ready42 = True
     cls = TimedShell if name == "meshgraphnet_ar" else Shell16
-    t = cls(root, spec, device, meta["geometry"])
+    # For study 2 the frozen trainer switches Crashtral's stress outputs off. Its study 1 setting keeps them.
+    t = cls(root, dict(spec, track="p1_dynamic") if name in LITE else spec, device, meta["geometry"])
     bind(t, spec, app, meta)
     t.scale = 1.
     if spec["id"].startswith("eq38-"):
@@ -251,10 +255,14 @@ def build(app, spec, root=CASES, device="cpu"):
 
 
 def setup_run(t, mode, updates, rate, head):
-    if t.lite or mode not in ("joint", "continue") or updates < 1:
-        raise ValueError("expected a PhysicsNeMo run with positive updates")
-    t.readout = widen(t, mode, head)
+    if mode not in ("joint", "continue") or updates < 1:
+        raise ValueError("expected a run with positive updates")
     t.total = updates
+    if t.lite:  # predicts all three fields already; its own schedule follows t.total
+        if mode != "joint" or rate not in (None, t.lr) or head is not None:
+            raise ValueError("Crashtral trains jointly from the start at its own learning rate")
+        return
+    t.readout = widen(t, mode, head)
     for opt, schedule in zip(t.opts, t.schedules, strict=True):
         schedule.T_max = updates
         if rate is not None:
@@ -288,6 +296,9 @@ def objective(t, a, j, weights):
 
 
 def update(t, step, weights):
+    if t.lite:
+        t.cfg["loss"].update(zip(FIELDS, weights))
+        return float(t.update(step))
     t.model.train()
     idx = (step - 1) % len(t.pool)
     if idx == 0:

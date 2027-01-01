@@ -33,8 +33,8 @@ def test_normalise_and_invert():
     assert torch.allclose(s.invert(s.normalize(x, NORM), NORM), x, atol=1e-6)
 
 
-@pytest.mark.parametrize("ex", ["01", "02", "09", "E8", "E9", "E11"])
-def test_data_without_both_fields_is_refused(ex):
+@pytest.mark.parametrize("ex", ["03", "09", "E8", "E9", "E11"])
+def test_examples_without_shells_are_refused(ex):
     with pytest.raises(ValueError):
         s.study(ex)
 
