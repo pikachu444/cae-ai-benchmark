@@ -15,6 +15,7 @@ from pathlib import Path
 import psutil
 
 HERE = Path(__file__).resolve().parent; NOTE = HERE.parent; ROOT = HERE/'root'; OUT = HERE/'out'; MAIN = NOTE/'long42'
+CASES = HERE/'cases' if (HERE/'cases').exists() else NOTE/'cases'  # study 2 designs with stress come with the batch
 VENDOR = os.environ['CAE_VENDOR']  # folder with PhysicsNeMo
 LOCKS = [HERE/'owner.lock', NOTE/'worker.lock', *[NOTE/'control26'/f'seat-{i}.lock' for i in range(2)]]
 NOUI = subprocess.CREATE_NO_WINDOW
@@ -42,7 +43,7 @@ def model_file(m):
 
 def check():
     p = read(ROOT/'plan.json')
-    for n, h in p['cases'].items(): assert sha(NOTE/'cases'/n) == h, n
+    for n, h in p['cases'].items(): assert sha(CASES/n) == h, n
     for m, h in p['start'].items(): assert sha(model_file(m)) == h, m
     return p
 
@@ -57,14 +58,14 @@ def stopped():
 
 def order(p):
     names = [n for lane in p['lanes'] for n in lane]
-    return sorted(names, key=lambda n: ('ABDC'.index(n[0]), p['jobs'][n]['hours']))
+    return sorted(names, key=lambda n: ('ABDC'.index(n[0]), p['jobs'][n]['hours'])) if p['start'] else names
 
 
 def command(p, name, out, device='cuda', updates=None):
     j = p['jobs'][name]
-    args = [sys.executable.replace('pythonw', 'python'), '-X', 'utf8', '-Bu', str(ROOT/'train_stress42.py'), '--application', str(ROOT/'app'/(j['model']+'.json')),
-            '--id', j['id'], '--mode', j['mode'], '--updates', str(updates or j['updates']), '--rate', repr(j['rate']), '--vm-weight', repr(j['vm']),
-            '--plastic-weight', repr(j['plastic']), '--device', device, '--out', str(out), '--cases', str(NOTE/'cases')]
+    args = [sys.executable.replace('pythonw', 'python'), '-X', 'utf8', '-Bu', str(ROOT/'train_stress42.py'), '--application', str(next(f for f in (ROOT/'app'/(name+'.json'), ROOT/'app'/(j['model']+'.json')) if f.exists())),
+            '--id', j['id'], '--mode', j['mode'], '--updates', str(updates or j['updates']), *(['--rate', repr(j['rate'])] if j['rate'] else []), '--vm-weight', repr(j['vm']),
+            '--plastic-weight', repr(j['plastic']), '--device', device, '--out', str(out), '--cases', str(CASES)]
     if j['mode'] == 'continue': args += ['--checkpoint', str(model_file(j['model']))]
     if j['eps_scale']: args += ['--eps-scale', repr(j['eps_scale'])]
     env = dict(os.environ, PYTHONPATH=VENDOR, CUDA_MODULE_LOADING='LAZY', TORCH_COMPILE_DISABLE='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1',
@@ -98,7 +99,7 @@ def prepare(payload, want):
 def attempt():
     assert free() > 2*GB, 'not enough free memory for a test'
     p = check(); out = HERE/'try'; shutil.rmtree(out, ignore_errors=True); out.mkdir()
-    t = time.time(); r = watch(*command(p, 'A-transolver', out, 'cpu', 2), out, 1.3*GB)
+    t = time.time(); r = watch(*command(p, order(p)[0], out, 'cpu', 2), out, 1.3*GB)
     print('try', r, round(time.time()-t), 's'); print((out/'log.txt').read_text(encoding='utf8')[-1500:])
 
 

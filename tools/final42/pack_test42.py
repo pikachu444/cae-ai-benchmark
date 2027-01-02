@@ -79,6 +79,12 @@ def dynamic(ex, split, work):
             if "/".join(Path(m.name).parts[:2]) in keys:
                 need(m.isfile() or m.isdir(), "archive member")
                 tf.extract(m, work, filter="data")
+    for r in group:  # a design solved again after the archive was made has its own archive and receipt
+        kept = V / "out/recovery" / (r["run_id"] + ".tar")
+        if not (work / r["example"] / (r["run_id"] + ".zarr")).exists():
+            need(sha(kept) == rd(kept.with_suffix(".json"))["archive_sha"], "recovered archive")
+            with tarfile.open(kept) as tf:
+                tf.extractall(work, [m for m in tf if "/".join(Path(m.name).parts[:2]) in keys], filter="data")
     from context import table
 
     table(work / "index.csv", group)
@@ -137,6 +143,20 @@ def static(ex, split, work):
                         [f["params"].attrs[k] for k in names], u, names), None
 
 
+def solved(d, n):
+    """Displacement at full load from the CalculiX result, the same reading as pair09.measure of the training data."""
+    import re
+
+    text = (d / "fe.dat").read_text()
+    blocks = re.findall(r"displacements .*?time\s+([0-9.E+-]+)\s+((?:[ \t]*\d+[ \t]+[-0-9.E+]+[ \t]+[-0-9.E+]+[ \t]+[-0-9.E+]+[ \t]*\n)+)", text, re.I)
+    need(blocks and float(blocks[-1][0]) == 1.0, "full load")
+    vals = np.fromstring(blocks[-1][1], sep=" ").reshape(-1, 4)
+    need(len(vals) == n, "node count")
+    u = np.zeros((n, 3))
+    u[vals[:, 0].astype(int) - 1] = vals[:, 1:]
+    return u
+
+
 def phone(ex, split, work):
     from packsolid10 import make
 
@@ -147,15 +167,18 @@ def phone(ex, split, work):
         if split == "test":
             seal = rd(B / "out/blind28/phone" / (rid + ".sealed.json"))
             p = B / "out/blind28/phone" / seal["path"]
-            assert all(sha(p / n) == seal["hashes"][n] for n in ("u.npz", "fe.inp", "mesh.npz")), rid
+            assert all(sha(p / n) == h for n, h in seal["hashes"].items()) and sha(p / "fe.inp") == seal["deck"], rid
         else:
             p = B / checked[rid]["path"]
             assert checked[rid]["disp"] == sha(p / "u.npz") and checked[rid]["deck"] == sha(p / "fe.inp")
         d = np.load(p / "mesh.npz")
+        u = solved(p, len(d["xyz"]))
+        if split != "test":
+            assert np.array_equal(u, np.load(p / "u.npz")["u"]), rid
         chunks = [d[k] for k in ("PANEL", "PAD", "FRAME", "BUSH")]
         # Layout C is the unseen structure. The models know one layout input, 1 for B and 0 otherwise.
         yield rid, make(rid, d["xyz"], np.concatenate(chunks) - 1, np.concatenate([np.full(len(c), j) for j, c in enumerate(chunks)]),
-                        [float(r["x"]), float(r["y"]), float(r["layout"] == "B")], np.load(p / "u.npz")["u"], ["x", "y", "layout_B"]), None
+                        [float(r["x"]), float(r["y"]), float(r["layout"] == "B")], u, ["x", "y", "layout_B"]), None
 
 
 def impact(ex, split, work):
