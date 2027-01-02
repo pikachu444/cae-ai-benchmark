@@ -77,11 +77,12 @@ def watch(args, env, out, floor):
     """Run one worker. End it when memory is short, as the main training pauses; it saves every 400 updates."""
     with (out/'log.txt').open('a', encoding='utf8') as f:
         p = subprocess.Popen(args, env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, creationflags=NOUI)
-        low = None; least = free()
+        low = None; least = free(); began = time.time()
         while p.poll() is None:
             m = free(); least = min(least, m); now = time.time()
             low = None if m >= floor else (low or now)
-            if stopped() or m < floor*.6 or (low and now-low >= 10):
+            early = now-began < 90  # loading: give Windows time to move idle programs out of memory
+            if stopped() or (m < floor*.6 and not early) or (low and now-low >= (60 if early else 10)):
                 for c in psutil.Process(p.pid).children(recursive=True): c.kill()  # the venv launcher starts the real interpreter
                 p.kill(); p.wait()
                 return ('stop' if stopped() else 'memory'), least
@@ -110,16 +111,16 @@ def run():
             for path in LOCKS: held.enter_context(mutex(path))
             p = check(); OUT.mkdir(exist_ok=True); log('start', len(p['jobs']), 'runs'); bad = []
             for name in order(p):
-                out = OUT/name; out.mkdir(exist_ok=True); fails = pauses = 0
+                out = OUT/name; out.mkdir(exist_ok=True); fails = pauses = again = 0
                 while not (out/'result.json').exists() and not stopped():
                     battery = psutil.sensors_battery(); power = battery is None or battery.power_plugged
                     ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if power else 0x80000000)  # no sleep; the display may turn off
-                    if not power or free() < .75*GB*(2 if pauses else 1): time.sleep(15); continue
+                    if not power or free() < .75*GB or time.time() < again: time.sleep(15); continue
                     (HERE/'now.json').write_text(json.dumps(dict(run=name, pid=os.getpid(), at=time.time(), pauses=pauses)))
                     code, least = watch(*command(p, name, out), out, .5*GB); log(name, code, 'least free GB', round(least/GB, 2))
-                    if code == 'memory': pauses += 1
+                    if code == 'memory': pauses += 1; again = time.time()+min(60*pauses, 600)  # Windows moves idle programs out of memory meanwhile
                     elif code not in (0, 'stop'): fails += 1
-                    if fails >= 2 or pauses >= 40: bad.append(name); break
+                    if fails >= 2 or pauses >= 150: bad.append(name); break
                 if stopped(): log('stopped by file'); return 4
                 if (out/'result.json').exists():
                     for f in out.glob('state-*.pt'): f.unlink()

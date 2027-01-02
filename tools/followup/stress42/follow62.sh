@@ -17,9 +17,10 @@ kag() { # NAME HOURS: start unless started, wait, fetch
     if echo "$r" | grep -q 'successfully pushed'; then date -Is > $b/submitted
     elif echo "$r" | grep -qiE 'Maximum batch GPU session|429|timed out|connection|50[0-9]'; then sleep 900; else say "REVIEW $1 refused"; return 1; fi
   done
-  until s=$(kaggle kernels status $KAGGLE_USER/$1 2>&1 | grep -oE 'WorkerStatus\.(COMPLETE|ERROR|CANCEL\w*)'); do sleep 300; done
+  until s=$(kaggle kernels status $KAGGLE_USER/$1 2>&1 | grep -oE 'WorkerStatus\.(COMPLETE|ERROR|CANCEL_ACKNOWLEDGED)'); do sleep 300; done
   say "$1 $s"; mkdir -p $b/received; for i in 1 2 3; do kaggle kernels output $KAGGLE_USER/$1 -p $b/received >/dev/null 2>&1 && break; sleep 120; done
   say "$1 fetched $(ls $b/received/*/result.json 2>/dev/null | wc -l)"; [ "$s" = WorkerStatus.COMPLETE ] && touch $b/fetched
+  [ "$s" = WorkerStatus.CANCEL_ACKNOWLEDGED ] && touch $b/cancelled
 }
 lap() { # NAME FOLDER TASK
   b=$B/$1; [ -e $b/fetched ] && return 0; n=0
@@ -34,10 +35,15 @@ lap() { # NAME FOLDER TASK
   done
   mkdir -p $b/received; scp -qr $CAE_LAPTOP:$(echo $CAE_REVIEW | tr '\\' /)/$2/out/. $b/received/ && touch $b/fetched; say "$1 fetched $(ls $b/received/*/result.json | wc -l), $s"
 }
-kag cae-stress62-k1 8 & lap cae-stress62-l1 stress62 CAE-Stress62 & wait
-[ -e $B/stress62.go ] || { python3 $HERE/check62.py $CAE_JOBS $B/cae-stress62-k1 $B/cae-stress62-l1 > $B/stress62.first20 2>&1 && touch $B/stress62.go; cat $B/stress62.first20; }
+# The 13 Kaggle runs of the first 20 go to the laptop (l0, same payload) only after Kaggle confirms that k1 is cancelled.
+lap cae-stress62-l1 stress62 CAE-Stress62; FIRST=cae-stress62-k1; say "waiting for the end or the cancellation of k1"; kag $FIRST 8
+if [ -e $B/$FIRST/cancelled ]; then
+  ls $B/$FIRST/received/*/result.json >/dev/null 2>&1 && { say "REVIEW k1 was cancelled after some runs had finished"; exit 1; }
+  FIRST=cae-stress62-l0; lap $FIRST stress62-l0 CAE-Stress62-l0
+fi
+[ -e $B/stress62.go ] || { python3 $HERE/check62.py $CAE_JOBS $B/$FIRST $B/cae-stress62-l1 > $B/stress62.first20 2>&1 && touch $B/stress62.go; cat $B/stress62.first20; }
 [ -e $B/stress62.go ] && ! halt || { say "REVIEW the other 42 runs are not started"; exit 1; }
 say "FIRST20 passed, starting the other 42"
 ( kag cae-stress62-k2 9.3 && kag cae-stress62-k3 8.3 && kag cae-stress62-k4 5.6; say "Kaggle lane ended" ) &
 ( lap cae-stress62-l2 stress62-l2 CAE-Stress62-l2 && lap cae-stress62-l3 stress62-l3 CAE-Stress62-l3; say "laptop lane ended" ) &
-wait; python3 $HERE/check62.py $CAE_JOBS $B/cae-stress62-[kl]?; say "ALL62 ended"
+wait; python3 $HERE/check62.py $CAE_JOBS $B/$FIRST $B/cae-stress62-l[1-3] $B/cae-stress62-k[2-4]; say "ALL62 ended"
