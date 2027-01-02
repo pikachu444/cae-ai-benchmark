@@ -1,6 +1,10 @@
 # Final evaluation of the 24,000-update models
 
-Status: prepared, not run. The rules in `RULES.md` are a proposal until the owner confirms them, and no test design has been read for these models.
+Status: finished on 2 January 2027. The owner confirmed the rules before any test design was read. All 102 models were scored once on 264 test designs, without an error or a repeated run. `RULES.md` is the text that was confirmed; its heading still says "proposal" because the scoring is pinned to the hash of that file.
+
+Before the first score, `pack_test42.py` was changed to find two kinds of stored results: E09_0139, which was solved again after the archive was made, and the sealed phone results. Rules, design lists and formulas stayed the same, and 22 validation designs were packed identically with the changed file. No test record was longer than the training duration, so none was cut.
+
+Of the study 1 test designs, 117 of 124 crash designs and all 80 static ones had been used on 18 December 2026 to score other models. The 60 study 2 designs had never been used. Every model was trained once, so the scores do not show how much a second training would change them.
 
 | File | Purpose |
 |---|---|
@@ -11,6 +15,6 @@ Status: prepared, not run. The rules in `RULES.md` are a proposal until the owne
 
 Environment: `FINAL42_CODE` (training code as pinned in the run's `application.json`), `CAE_STUDY` (study folder with its `out/`), `CAE_REPO` (this repository, for `fe/gate.py`), `FINAL42_WORK` (private folder for approval, packed designs and release). Data, checkpoints and scores stay outside the repository.
 
-Checked so far on validation designs: 44 of the 102 runs repeat their recorded errors (mean error within 0.0005 percentage points, CPU against GPU), and all 15 examples are packed identically. The other 58 runs are still to be checked.
+Checked on validation designs before the scoring: all 102 runs repeat their recorded errors (mean error within 0.0031 percentage points, CPU against GPU), and all 15 examples are packed identically.
 
 Tests: `python -m pytest -q tools/final42`.
